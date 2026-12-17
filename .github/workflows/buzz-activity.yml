@@ -1,0 +1,127 @@
+name: Post map updates to Buzz
+
+# Posts a plain-language note to the "DCI Map Committee" channel on
+# buzz.btechs.io whenever a new version of the map goes live on Vercel.
+#
+# Only changes people can see on the site are announced: a commit is listed
+# when it touches client/, server/, shared/, api/ or public/. Commits that
+# only change scripts, SQL, docs or tooling are left out, and so is any
+# commit whose message contains [internal].
+#
+# To post an announcement of your own: Actions -> "Post map updates to Buzz"
+# -> Run workflow, and type the message.
+#
+# Needs the repository variable BUZZ_ACTIVITY_WEBHOOK_URL and the secret
+# BUZZ_ACTIVITY_WEBHOOK_SECRET (Settings -> Secrets and variables -> Actions).
+# Both come from the Buzz server, in ~/buzz-bot/webhook.json.
+
+on:
+  deployment_status:
+  workflow_dispatch:
+    inputs:
+      message:
+        description: Message to post in the DCI Map Committee channel
+        required: true
+
+permissions:
+  contents: read
+  deployments: read
+
+concurrency:
+  group: buzz-activity
+  cancel-in-progress: false
+
+jobs:
+  post:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.deployment_status.state == 'success' &&
+       github.event.deployment.environment == 'Production')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Write the message
+        id: compose
+        uses: actions/github-script@v7
+        env:
+          MANUAL_MESSAGE: ${{ github.event.inputs.message }}
+        with:
+          script: |
+            const SITE = 'https://dci-global-research-map.vercel.app';
+            const VISIBLE = /^(client|server|shared|api|public)\//;
+
+            if (context.eventName === 'workflow_dispatch') {
+              core.setOutput('message', (process.env.MANUAL_MESSAGE || '').trim());
+              return;
+            }
+
+            const { owner, repo } = context.repo;
+            const dep = context.payload.deployment;
+
+            // The release before this one: the newest older Production
+            // deployment that succeeded. Vercel later marks it inactive, so
+            // look for any success in its history.
+            const { data: deps } = await github.rest.repos.listDeployments({
+              owner, repo, environment: dep.environment, per_page: 30,
+            });
+            let base = null;
+            for (const d of deps) {
+              if (d.id === dep.id || new Date(d.created_at) >= new Date(dep.created_at)) continue;
+              const { data: statuses } = await github.rest.repos.listDeploymentStatuses({
+                owner, repo, deployment_id: d.id, per_page: 10,
+              });
+              if (statuses.some((s) => s.state === 'success')) { base = d.sha; break; }
+            }
+
+            let commits = [];
+            if (base === dep.sha) {
+              core.info('Same commit as the last release (a redeploy); nothing new to announce.');
+            } else if (base) {
+              const { data } = await github.rest.repos.compareCommitsWithBasehead({
+                owner, repo, basehead: `${base}...${dep.sha}`,
+              });
+              commits = data.commits;
+            } else {
+              const { data } = await github.rest.repos.getCommit({ owner, repo, ref: dep.sha });
+              commits = [data];
+            }
+
+            const lines = [];
+            for (const c of commits.slice(-20)) {
+              if ((c.parents || []).length > 1) continue;
+              const message = c.commit.message;
+              if (/\[(internal|skip buzz)\]/i.test(message)) continue;
+              const { data: full } = await github.rest.repos.getCommit({ owner, repo, ref: c.sha });
+              const files = (full.files || []).map((f) => f.filename);
+              if (!files.some((f) => VISIBLE.test(f))) continue;
+              lines.push(`- ${message.split('\n')[0].trim()}`);
+            }
+
+            if (!lines.length) {
+              core.info('No change visible on the site in this release; not posting.');
+              core.setOutput('message', '');
+              return;
+            }
+            core.setOutput('message', [
+              'A new version of the research map is live. What changed:',
+              ...lines,
+              '',
+              `See it at ${SITE}`,
+            ].join('\n'));
+
+      - name: Post to Buzz
+        if: steps.compose.outputs.message != ''
+        env:
+          BUZZ_WEBHOOK_URL: ${{ vars.BUZZ_ACTIVITY_WEBHOOK_URL }}
+          BUZZ_WEBHOOK_SECRET: ${{ secrets.BUZZ_ACTIVITY_WEBHOOK_SECRET }}
+          MESSAGE: ${{ steps.compose.outputs.message }}
+        run: |
+          if [ -z "$BUZZ_WEBHOOK_URL" ] || [ -z "$BUZZ_WEBHOOK_SECRET" ]; then
+            echo "::error::Set the BUZZ_ACTIVITY_WEBHOOK_URL variable and the BUZZ_ACTIVITY_WEBHOOK_SECRET secret."
+            exit 1
+          fi
+          jq -n --arg m "$MESSAGE" '{message: $m}' \
+            | curl -fsS -X POST "$BUZZ_WEBHOOK_URL" \
+                -H "x-webhook-secret: $BUZZ_WEBHOOK_SECRET" \
+                -H 'Content-Type: application/json' --data @-
+          echo

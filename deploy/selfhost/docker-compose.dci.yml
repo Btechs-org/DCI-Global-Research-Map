@@ -1,0 +1,73 @@
+# The DCI map's additions to self-hosted Supabase. setup.sh layers this over
+# Supabase's own docker-compose.yml, which is never edited, so their
+# update.sh keeps working.
+#
+# It closes every port except 80 and 443 (the gateway, Studio and Postgres
+# listen on the VM only), configures Auth, and adds the map's API and Caddy.
+
+services:
+
+  api-gw:
+    ports: !override
+      - "127.0.0.1:8000:8000"
+
+  supavisor:
+    ports: !override
+      - "127.0.0.1:5432:5432"
+      - "127.0.0.1:6543:6543"
+
+  auth:
+    environment:
+      GOTRUE_EXTERNAL_GOOGLE_ENABLED: ${GOOGLE_ENABLED:-false}
+      GOTRUE_EXTERNAL_GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOTRUE_EXTERNAL_GOOGLE_SECRET: ${GOOGLE_SECRET:-}
+      GOTRUE_EXTERNAL_GOOGLE_REDIRECT_URI: ${API_EXTERNAL_URL}/callback
+      GOTRUE_SECURITY_CAPTCHA_ENABLED: ${AUTH_CAPTCHA_ENABLED:-false}
+      GOTRUE_SECURITY_CAPTCHA_PROVIDER: turnstile
+      GOTRUE_SECURITY_CAPTCHA_SECRET: ${TURNSTILE_SECRET_KEY:-}
+
+  map-api:
+    container_name: dci-map-api
+    image: dci-map-api:local
+    build:
+      context: ${DCI_REPO_DIR:?setup.sh sets DCI_REPO_DIR to the repository folder}
+    restart: unless-stopped
+    depends_on:
+      api-gw:
+        condition: service_healthy
+    environment:
+      # Over Docker's network, so the API does not depend on its public address.
+      SUPABASE_URL: http://api-gw:8000
+      SUPABASE_ANON_KEY: ${ANON_KEY}
+      SUPABASE_SERVICE_ROLE_KEY: ${SERVICE_ROLE_KEY}
+      PUBLIC_SITE_URL: ${SITE_URL}
+      APP_URL: ${SITE_URL}
+      TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      RESEND_FROM: ${RESEND_FROM:-}
+      CRON_SECRET: ${CRON_SECRET:-}
+
+  caddy:
+    container_name: dci-caddy
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    depends_on:
+      api-gw:
+        condition: service_healthy
+      map-api:
+        condition: service_healthy
+    environment:
+      PROXY_DOMAIN: ${PROXY_DOMAIN}
+      SITE_URL: ${SITE_URL}
+    volumes:
+      - ./volumes/proxy/dci/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  caddy_data:
+  caddy_config:

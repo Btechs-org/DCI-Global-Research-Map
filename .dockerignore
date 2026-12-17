@@ -1,0 +1,16 @@
+# Allowlist: nothing reaches the build unless named here, which keeps
+# .env.local, contact data and database dumps out by default.
+*
+!package.json
+!package-lock.json
+!tsconfig.json
+!vite.config.ts
+!vite-plugin-meta-images.ts
+!postcss.config.js
+!components.json
+!client
+!server
+!shared
+!script/build.ts
+!script/api-index-source.ts
+!public

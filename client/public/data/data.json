@@ -1,0 +1,449 @@
+{
+  "entities": [
+    {
+      "id": "1fda2a9f-6b8d-436f-b0e6-1cbca941442c",
+      "name": "Palantir Technologies",
+      "category": "Private",
+      "country": "USA",
+      "latitude": 39.7392,
+      "longitude": -104.9903,
+      "description": "Specializes in big data analytics, serving government agencies and financial institutions with predictive policing and surveillance tools.",
+      "logo": null,
+      "tags": [
+        "Big Data",
+        "Predictive Policing",
+        "Intelligence",
+        "Defense"
+      ],
+      "sourceLinks": [],
+      "type": "Private",
+      "headquarters": "Denver, Colorado, USA",
+      "founded": "2003",
+      "employees": "3,000+",
+      "riskLevel": "Critical"
+    },
+    {
+      "id": "b533e12c-58a6-4f8a-b769-f6f0d2fcdf28",
+      "name": "NSO Group",
+      "category": "Private",
+      "country": "Israel",
+      "latitude": 32.1624,
+      "longitude": 34.8447,
+      "description": "Cyber-intelligence firm known for developing the Pegasus spyware, capable of remote zero-click surveillance of smartphones.",
+      "logo": null,
+      "tags": [
+        "Spyware",
+        "Cyber Intelligence",
+        "Mobile Surveillance"
+      ],
+      "sourceLinks": [],
+      "type": "Private",
+      "headquarters": "Herzliya, Israel",
+      "founded": "2010",
+      "employees": "700+",
+      "riskLevel": "Critical"
+    },
+    {
+      "id": "2645bcc5-7925-498c-975a-f27ce7edb285",
+      "name": "Clearview AI",
+      "category": "Private",
+      "country": "USA",
+      "latitude": 40.7128,
+      "longitude": -74.006,
+      "description": "Facial recognition company that scrapes images from social media to build a massive biometric database for law enforcement.",
+      "logo": null,
+      "tags": [
+        "Facial Recognition",
+        "Biometrics",
+        "Scraping",
+        "AI"
+      ],
+      "sourceLinks": [],
+      "type": "Private",
+      "headquarters": "New York, USA",
+      "founded": "2017",
+      "employees": "50+",
+      "riskLevel": "High"
+    },
+    {
+      "id": "1fbca03a-2cfd-4f21-a95c-f2d8f38542ed",
+      "name": "Hikvision",
+      "category": "Public",
+      "country": "China",
+      "latitude": 30.2741,
+      "longitude": 120.1551,
+      "description": "State-backed manufacturer of video surveillance equipment, implicated in mass surveillance programs.",
+      "logo": null,
+      "tags": [
+        "CCTV",
+        "Hardware",
+        "Facial Recognition",
+        "Smart Cities"
+      ],
+      "sourceLinks": [],
+      "type": "Public",
+      "headquarters": "Hangzhou, China",
+      "founded": "2001",
+      "employees": "40,000+",
+      "riskLevel": "High"
+    },
+    {
+      "id": "58b8e283-0135-4d99-8a05-1eb48c4b016a",
+      "name": "Cellebrite",
+      "category": "Public",
+      "country": "Israel",
+      "latitude": 32.084,
+      "longitude": 34.8878,
+      "description": "Digital intelligence company providing tools for mobile forensics and data extraction to law enforcement agencies.",
+      "logo": null,
+      "tags": [
+        "Forensics",
+        "Mobile Extraction",
+        "Digital Intelligence"
+      ],
+      "sourceLinks": [],
+      "type": "Public",
+      "headquarters": "Petah Tikva, Israel",
+      "founded": "1999",
+      "employees": "1,000+",
+      "riskLevel": "Medium"
+    },
+    {
+      "id": "31503bbb-bb9e-4179-8c92-40786e0fdb8a",
+      "name": "Axon Enterprise",
+      "category": "Public",
+      "country": "USA",
+      "latitude": 33.4942,
+      "longitude": -111.9261,
+      "description": "Develops Tasers, body cameras, and evidence management software (Evidence.com) for police forces worldwide.",
+      "logo": null,
+      "tags": [
+        "Body Cameras",
+        "Law Enforcement",
+        "Cloud Storage"
+      ],
+      "sourceLinks": [],
+      "type": "Public",
+      "headquarters": "Scottsdale, Arizona, USA",
+      "founded": "1993",
+      "employees": "2,000+",
+      "riskLevel": "Medium"
+    },
+    {
+      "id": "4d9d0135-57af-4779-9fa8-d6f0cf21307c",
+      "name": "SenseTime",
+      "category": "Public",
+      "country": "Hong Kong",
+      "latitude": 22.3193,
+      "longitude": 114.1694,
+      "description": "AI company focusing on computer vision and deep learning, providing technology for facial recognition and autonomous driving.",
+      "logo": null,
+      "tags": [
+        "AI",
+        "Computer Vision",
+        "Facial Recognition"
+      ],
+      "sourceLinks": [],
+      "type": "Public",
+      "headquarters": "Hong Kong",
+      "founded": "2014",
+      "employees": "5,000+",
+      "riskLevel": "High"
+    },
+    {
+      "id": "a905862b-e430-4afa-ac44-dc01a1e54e9a",
+      "name": "Ring (Amazon)",
+      "category": "Private",
+      "country": "USA",
+      "latitude": 34.0195,
+      "longitude": -118.4912,
+      "description": "Home security company known for its video doorbells and partnerships with police departments for video sharing.",
+      "logo": null,
+      "tags": [
+        "Home Security",
+        "IoT",
+        "Police Partnerships"
+      ],
+      "sourceLinks": [],
+      "type": "Private",
+      "headquarters": "Santa Monica, California, USA",
+      "founded": "2013",
+      "employees": "1,000+",
+      "riskLevel": "Medium"
+    },
+    {
+      "id": "8fb12057-8ae6-48a9-a06b-6cb7dc47d9db",
+      "name": "Gaza Systems",
+      "category": "Military",
+      "country": "Unknown",
+      "latitude": 34.5,
+      "longitude": 69.2,
+      "description": "Hypothetical military contractor specializing in drone surveillance grids and autonomous perimeter defense.",
+      "logo": null,
+      "tags": [
+        "Drones",
+        "Autonomous Systems",
+        "Defense"
+      ],
+      "sourceLinks": [],
+      "type": "Military",
+      "headquarters": "Unknown",
+      "founded": "2018",
+      "employees": "200+",
+      "riskLevel": "Critical"
+    },
+    {
+      "id": "fe74685f-ad60-4611-afb4-5704129b6b90",
+      "name": "Dataminr",
+      "category": "Private",
+      "country": "USA",
+      "latitude": 40.7528,
+      "longitude": -73.986,
+      "description": "AI platform that analyzes public social media data to provide real-time alerts to news, finance, and public sector clients.",
+      "logo": null,
+      "tags": [
+        "Social Media Intelligence",
+        "Real-time Alerts",
+        "AI"
+      ],
+      "sourceLinks": [],
+      "type": "Private",
+      "headquarters": "New York, USA",
+      "founded": "2009",
+      "employees": "800+",
+      "riskLevel": "Medium"
+    },
+    {
+      "id": "bc2d4f77-de2b-401e-b9c8-371976b4fa36",
+      "name": "MIT Digital Currency Initiative",
+      "category": "Research Network",
+      "country": "United States",
+      "latitude": 42.3601,
+      "longitude": -71.0942,
+      "description": "MIT DCI is creating a global research network to study Bitcoin and stablecoin use, especially in the global south, build technology capacity, and understand how to better design applications and protocols to empower people to financially flourish.",
+      "logo": null,
+      "tags": [
+        "Research",
+        "Education",
+        "Bitcoin",
+        "Digital Currency",
+        "MIT"
+      ],
+      "sourceLinks": [
+        "https://www.dci.mit.edu/posts/new-research-network"
+      ],
+      "type": "Public",
+      "headquarters": "Cambridge, MA, United States",
+      "founded": "2015",
+      "employees": null,
+      "riskLevel": "Research"
+    },
+    {
+      "id": "23652f4d-b68c-497c-ac7a-548ed902ab5e",
+      "name": "University of Brasilia (UnB)",
+      "category": "Research Network",
+      "country": "Brazil",
+      "latitude": -15.7617,
+      "longitude": -47.8825,
+      "description": "Partnering with MIT DCI to co-teach Cryptocurrency Design and Engineering course. Part of the DCI Global research network focusing on digital currency education and research in Latin America.",
+      "logo": null,
+      "tags": [
+        "Research",
+        "Education",
+        "University",
+        "Brazil",
+        "DCI Global"
+      ],
+      "sourceLinks": [
+        "https://www.dci.mit.edu/posts/new-research-network"
+      ],
+      "type": "Public",
+      "headquarters": "Brasilia, Brazil",
+      "founded": "1962",
+      "employees": null,
+      "riskLevel": "Education"
+    },
+    {
+      "id": "c8f20cf7-3bf9-4232-b37e-c728ae60014b",
+      "name": "Lagos Research Hub",
+      "category": "Research Network",
+      "country": "Nigeria",
+      "latitude": 6.5244,
+      "longitude": 3.3792,
+      "description": "Rapid adoption of digital currencies is happening in Lagos. Part of the global research network studying real-world usage of Bitcoin and stablecoins in Africa.",
+      "logo": null,
+      "tags": [
+        "Research",
+        "Africa",
+        "Bitcoin",
+        "Stablecoins",
+        "Digital Currency"
+      ],
+      "sourceLinks": [
+        "https://www.dci.mit.edu/posts/new-research-network"
+      ],
+      "type": "Public",
+      "headquarters": "Lagos, Nigeria",
+      "founded": null,
+      "employees": null,
+      "riskLevel": "Adoption"
+    },
+    {
+      "id": "2071eaf7-4d65-470a-a276-a64d2d84668e",
+      "name": "Manila Research Hub",
+      "category": "Research Network",
+      "country": "Philippines",
+      "latitude": 14.5995,
+      "longitude": 120.9842,
+      "description": "Rapid adoption of digital currencies is happening in Manila. Part of the global research network studying real-world usage of Bitcoin and stablecoins in Southeast Asia.",
+      "logo": null,
+      "tags": [
+        "Research",
+        "Southeast Asia",
+        "Bitcoin",
+        "Stablecoins",
+        "Digital Currency"
+      ],
+      "sourceLinks": [
+        "https://www.dci.mit.edu/posts/new-research-network"
+      ],
+      "type": "Public",
+      "headquarters": "Manila, Philippines",
+      "founded": null,
+      "employees": null,
+      "riskLevel": "Adoption"
+    },
+    {
+      "id": "7078c0fb-0e92-46dd-be68-240537222268",
+      "name": "Buenos Aires Research Hub",
+      "category": "Research Network",
+      "country": "Argentina",
+      "latitude": -34.6037,
+      "longitude": -58.3816,
+      "description": "Rapid adoption of digital currencies is happening in Buenos Aires. Part of the global research network studying real-world usage of Bitcoin and stablecoins in Latin America, particularly for remittances and inflation protection.",
+      "logo": null,
+      "tags": [
+        "Research",
+        "Latin America",
+        "Bitcoin",
+        "Stablecoins",
+        "Remittances"
+      ],
+      "sourceLinks": [
+        "https://www.dci.mit.edu/posts/new-research-network"
+      ],
+      "type": "Public",
+      "headquarters": "Buenos Aires, Argentina",
+      "founded": null,
+      "employees": null,
+      "riskLevel": "Adoption"
+    },
+    {
+      "id": "efaaf3be-24d8-47de-a535-b201a3360d1c",
+      "name": "Vinteum",
+      "category": "Research Network",
+      "country": "Brazil",
+      "latitude": -23.5505,
+      "longitude": -46.6333,
+      "description": "Non-profit organization working with MIT DCI to help kickstart collaboration with Brazilian universities. Focused on Bitcoin research and development in Latin America.",
+      "logo": null,
+      "tags": [
+        "Research",
+        "Non-profit",
+        "Bitcoin",
+        "Brazil",
+        "DCI Global"
+      ],
+      "sourceLinks": [
+        "https://www.dci.mit.edu/posts/new-research-network"
+      ],
+      "type": "Public",
+      "headquarters": "São Paulo, Brazil",
+      "founded": null,
+      "employees": null,
+      "riskLevel": "Development"
+    },
+    {
+      "id": "ed2aece2-ae7e-4a5f-aed9-17e2a0460f8d",
+      "name": "Bitcoin Innovation Hub",
+      "category": "Research Network",
+      "country": "Uganda",
+      "latitude": 0.3476,
+      "longitude": 32.5825,
+      "description": "Working with Makerere University in Uganda as part of the DCI Global network. Focused on building technology capacity and understanding digital currency adoption in Africa.",
+      "logo": null,
+      "tags": [
+        "Research",
+        "Africa",
+        "Bitcoin",
+        "Education",
+        "DCI Global"
+      ],
+      "sourceLinks": [
+        "https://www.dci.mit.edu/posts/new-research-network"
+      ],
+      "type": "Public",
+      "headquarters": "Kampala, Uganda",
+      "founded": null,
+      "employees": null,
+      "riskLevel": "Development"
+    },
+    {
+      "id": "63d01459-e151-408e-bb30-71bf9c578564",
+      "name": "Makerere University",
+      "category": "Research Network",
+      "country": "Uganda",
+      "latitude": 0.338,
+      "longitude": 32.5711,
+      "description": "Partnering with MIT DCI and Bitcoin Innovation Hub as part of the DCI Global research network. Contributing to research on digital currency adoption and financial inclusion in Africa.",
+      "logo": null,
+      "tags": [
+        "Research",
+        "University",
+        "Africa",
+        "Education",
+        "DCI Global"
+      ],
+      "sourceLinks": [
+        "https://www.dci.mit.edu/posts/new-research-network"
+      ],
+      "type": "Public",
+      "headquarters": "Kampala, Uganda",
+      "founded": "1922",
+      "employees": null,
+      "riskLevel": "Research"
+    },
+    {
+      "id": "63c165ef45341edcdccd6fcfd3f2dc39",
+      "name": "Istanbul Research Hub",
+      "category": "Research Network",
+      "country": "Turkey",
+      "latitude": 41.0082,
+      "longitude": 28.9784,
+      "description": "Turkey has emerged as a significant player in global stablecoin adoption. Between April 2023 and March 2024, stablecoin purchases in Turkey amounted to $38 billion, representing 4.3% of the country's GDP—the highest proportion globally. Driven by the Turkish lira's volatility and high inflation rates, individuals and businesses use stablecoins to preserve value amidst economic uncertainty. A 2025 survey revealed that 79% of Turkish users are confident in the long-term validity of crypto assets. The government has implemented regulatory measures including transfer limits and mandatory waiting periods. Part of the DCI Global research network studying real-world usage of Bitcoin and stablecoins.",
+      "logo": null,
+      "tags": [
+        "Research",
+        "Middle East",
+        "Bitcoin",
+        "Stablecoins",
+        "Digital Currency",
+        "Adoption",
+        "Turkey",
+        "Inflation Hedge",
+        "Economic Stability",
+        "DCI Global"
+      ],
+      "sourceLinks": [
+        "https://www.dci.mit.edu/posts/new-research-network",
+        "https://www.economist.com/finance-and-economics/2025/02/23/stablecoins-the-real-crypto-craze"
+      ],
+      "type": "Research",
+      "headquarters": "Istanbul, Turkey",
+      "founded": null,
+      "employees": null,
+      "riskLevel": "Adoption"
+    }
+  ],
+  "exportedAt": "2025-12-16T21:47:21.083Z"
+}

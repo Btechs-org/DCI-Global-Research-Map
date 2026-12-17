@@ -1,0 +1,20 @@
+# Optional: switch off the Supabase services the map does not use (Storage,
+# imgproxy, Realtime, Edge Runtime). For a 4 GB VM:
+#
+#   SLIM=1 bash setup.sh
+#
+# NOT YET TRIED ON A RUNNING STACK. Supabase's gateway config still names
+# these services, so rehearse it: sign in, load the map, then check
+# `docker compose logs api-gw` for repeated DNS errors.
+#
+# A service with a profile starts only when that profile is requested.
+
+services:
+  realtime:
+    profiles: ["unused"]
+  storage:
+    profiles: ["unused"]
+  imgproxy:
+    profiles: ["unused"]
+  functions:
+    profiles: ["unused"]

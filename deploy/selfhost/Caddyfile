@@ -1,0 +1,42 @@
+# What the backend's public address answers: /api/* (the map's Node API),
+# /auth/v1/ and /rest/v1/ (Supabase, called by the website), and 404 for the
+# rest. The Studio dashboard is not published; use an SSH tunnel.
+#
+# Caddy gets the HTTPS certificate for {$PROXY_DOMAIN} itself, which needs
+# ports 80 and 443 open and DNS already pointing here.
+
+{$PROXY_DOMAIN} {
+	# Diagnostic routes that describe the server's configuration without a sign-in.
+	@diagnostics path /api/test /api/check-table /api/diagnose /api/connection-check
+	handle @diagnostics {
+		respond 404
+	}
+
+	@api path /api/*
+	handle @api {
+		# The website is on another origin; only it may call the API.
+		# Supabase's gateway handles this for its own routes.
+		header {
+			Access-Control-Allow-Origin "{$SITE_URL}"
+			Access-Control-Allow-Methods "GET, POST, PUT, PATCH, DELETE, OPTIONS"
+			Access-Control-Allow-Headers "Authorization, Content-Type"
+			Access-Control-Max-Age "3600"
+			Vary "Origin"
+		}
+		@preflight method OPTIONS
+		respond @preflight 204
+
+		reverse_proxy map-api:3000
+	}
+
+	@supabase path /auth/v1/* /rest/v1/*
+	handle @supabase {
+		reverse_proxy api-gw:8000
+	}
+
+	handle {
+		respond 404
+	}
+
+	header -Server
+}
