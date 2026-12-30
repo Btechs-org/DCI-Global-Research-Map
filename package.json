@@ -96,7 +96,6 @@
     "@types/react-dom": "^19.2.0",
     "@types/three": "^0.182.0",
     "@types/ws": "^8.5.13",
-    "@vercel/node": "^5.5.15",
     "@vitejs/plugin-react": "^5.0.4",
     "autoprefixer": "^10.4.21",
     "cross-env": "^10.1.0",
@@ -113,14 +112,6 @@
     "bufferutil": "^4.0.8"
   },
   "overrides": {
-    "@vercel/node": {
-      "undici": "^6.28.1",
-      "path-to-regexp": "^6.3.0",
-      "tsx": "4.23.13",
-      "@vercel/static-config": {
-        "ajv": "^8.20.0"
-      }
-    },
     "@esbuild-kit/core-utils": {
       "esbuild": "^0.25.12"
     }

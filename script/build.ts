@@ -86,7 +86,6 @@ async function buildAll() {
     },
     minify: true,
     external: [
-      "@vercel/node",
       "path",
       "fs",
       "fs/promises",

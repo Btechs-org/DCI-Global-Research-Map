@@ -1,7 +1,6 @@
 // Source for api/index.mjs, which script/build.ts bundles and Vercel runs.
 
-import type { VercelRequest, VercelResponse } from "@vercel/node";
-import express, { type Express } from "express";
+import express, { type Express, type Request, type Response } from "express";
 import { registerRoutes } from "../server/routes";
 // Don't import serveStatic - it uses path/fs which breaks on Vercel Edge
 // Vercel serves static files automatically from outputDirectory
@@ -83,7 +82,7 @@ async function getApp(): Promise<Express> {
   }
 }
 
-export default async function handler(req: VercelRequest, res: VercelResponse) {
+export default async function handler(req: Request, res: Response) {
   try {
     console.log('[Vercel Handler] Request received:', req.method, req.url);
     
