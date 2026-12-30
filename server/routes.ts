@@ -28,6 +28,10 @@ const insertEntitySchema = z.object({
   sourceLinks: z.array(z.string()).default([]),
   logo: z.string().nullable().optional(),
 });
+// zod 4 applies a default even to an optional field, so an update that kept them would blank tags and links.
+const updateEntitySchema = insertEntitySchema
+  .extend({ tags: z.array(z.string()), sourceLinks: z.array(z.string()) })
+  .partial();
 
 // Loaded with a dynamic import so a failure does not crash startup.
 let ENTITIES: readonly any[] = [];
@@ -269,7 +273,7 @@ export async function registerRoutes(
       res.status(201).json(entity);
     } catch (error: any) {
       if (error.name === "ZodError") {
-        return res.status(400).json({ message: "Validation error", errors: error.errors });
+        return res.status(400).json({ message: "Validation error", errors: error.issues });
       }
       res.status(500).json({ message: error.message || "Internal server error" });
     }
@@ -279,7 +283,7 @@ export async function registerRoutes(
   app.put("/api/entities/:id", requireAdmin, async (req: AuthedRequest, res) => {
     try {
       const { id } = req.params;
-      const validated = insertEntitySchema.partial().parse(req.body);
+      const validated = updateEntitySchema.parse(req.body);
       const entity = await storage.updateEntity(id, validated);
       
       if (!entity) {
@@ -289,7 +293,7 @@ export async function registerRoutes(
       res.json(entity);
     } catch (error: any) {
       if (error.name === "ZodError") {
-        return res.status(400).json({ message: "Validation error", errors: error.errors });
+        return res.status(400).json({ message: "Validation error", errors: error.issues });
       }
       res.status(500).json({ message: error.message || "Internal server error" });
     }

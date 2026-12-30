@@ -45,7 +45,7 @@ const signupSchema = z.object({
     .min(12, 'Use at least 12 characters')
     .max(128, 'Password is too long'),
   confirm: z.string(),
-  isPseudonymous: z.boolean().default(false),
+  isPseudonymous: z.boolean(),
 }).refine(d => d.password === d.confirm, { message: 'Passwords do not match', path: ['confirm'] });
 
 type SignupFormData = z.infer<typeof signupSchema>;
