@@ -124,6 +124,7 @@ rolls back. There is no one-command setup for an empty database yet.
 | `npm run start` | Run the built server |
 | `npm run check` | Type-check the project |
 | `npm run test:map` | Tests for the country lookup behind the hover effect |
+| `npm run test:directory` | Tests for the links from the Research Focus Areas page into the directory |
 | `npm run test:relevance` | Tests for the research relevance policy |
 | `npm run test:attribution` | Tests for matching an email address to a name |
 | `npm run test:research` | Tests for the research approval gate |

@@ -15,6 +15,7 @@ import {
   searchContributors, fetchFacets,
   type Contributor, type ContributorFilters,
 } from "@/lib/taxonomy";
+import { filtersFromSearch } from "@/lib/directory-links";
 
 const PER_PAGE = 12;
 
@@ -53,8 +54,8 @@ function toResearcher(c: Contributor) {
 }
 
 export default function Entities() {
-  const [filters, setFilters] = useState<ContributorFilters>({});
-  const [debounced, setDebounced] = useState<ContributorFilters>({});
+  const [filters, setFilters] = useState<ContributorFilters>(() => filtersFromSearch(window.location.search));
+  const [debounced, setDebounced] = useState<ContributorFilters>(() => filtersFromSearch(window.location.search));
   const [currentPage, setCurrentPage] = useState(1);
 
   // Only the text input needs debouncing; facet clicks should feel instant.

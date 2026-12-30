@@ -36,7 +36,8 @@
     "research": "tsx script/research-agents.ts",
     "test:research": "tsx script/lib/research-approval.test.ts && tsx script/lib/buzz.test.ts",
     "test:map": "tsx client/src/components/globe/countries.test.ts",
-    "tag:contributors": "tsx script/run-sql.ts sql/phase-p-1-tag-contributors.sql"
+    "tag:contributors": "tsx script/run-sql.ts sql/phase-p-1-tag-contributors.sql",
+    "test:directory": "tsx client/src/lib/directory-links.test.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.10.0",
