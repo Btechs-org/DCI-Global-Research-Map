@@ -8,30 +8,12 @@ import { join } from "path";
 // drizzle-orm/better-sqlite3 stay out: they use path/fs, which breaks on
 // Vercel.
 const allowlist = [
-  "@google/generative-ai",
-  "axios",
-  "connect-pg-simple",
-  "cors",
-  "date-fns",
   "drizzle-zod", // Only drizzle-zod, NOT drizzle-orm (which includes better-sqlite3)
   "express",
-  "express-rate-limit",
-  "express-session",
-  "jsonwebtoken",
-  "memorystore",
-  "multer",
   "nanoid",
-  "nodemailer",
-  "openai",
-  "passport",
-  "passport-local",
   "pg",
-  "stripe",
-  "uuid",
   "ws",
-  "xlsx",
   "zod",
-  "zod-validation-error",
   "@supabase/supabase-js",
 ];
 
