@@ -146,6 +146,17 @@ again once.
    - *The activity feed's two secrets.* In the dashboard, under Vault, add
      `buzz_activity_webhook_url` and `buzz_activity_webhook_secret` again.
      They are encrypted with a key that never leaves the old project.
+   - *The permission fixes.* A restored database can come back with
+     Supabase's default permissions layered on top of the map's, which would
+     undo the December 2026 hardening. Run the three files again and read
+     the check query at the end of each. They are safe to run twice.
+
+     ```
+     psql "$NEW_DB_URL" -f sql/phase-q-1-lock-internal-functions.sql \
+       -f sql/phase-q-2-tidy-function-paths-and-grants.sql \
+       -f sql/phase-q-3-hide-quarantined-works.sql
+     ```
+
    - *Sign-in settings.* Compare Authentication settings in the old
      dashboard (email templates, one-time-code expiry, CAPTCHA protection)
      with the new one. Only the address, redirect, Google and SMTP settings
