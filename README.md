@@ -20,6 +20,9 @@ submissions are approved.
   country to see its name and how many organisations and researchers are there.
 - **Search the directory.** The Entities page lists every institution and researcher,
   with search and filters for place, contributor type, activity, category and topic.
+- **Browse by research area.** The Technologies page lists the ten research
+  categories and the topics studied under each, with counts read from the live
+  directory. Selecting a topic opens the directory filtered to match.
 - **Read a profile.** Each institution and researcher has a page with affiliations,
   classification and publications.
 - **Submit an entry.** Signed-in contributors can propose an institution, a researcher
@@ -104,7 +107,7 @@ in a queue and nothing is lost.
 ### The database
 
 The schema's history is kept as SQL files in `sql/`, named by phase (`phase-a-…`
-to `phase-p-…`) in the order they were applied. Run one with:
+to `phase-q-…`) in the order they were applied. Run one with:
 
 ```bash
 npm run db:sql -- sql/phase-a-1-taxonomy.sql
@@ -123,6 +126,7 @@ rolls back. There is no one-command setup for an empty database yet.
 | `npm run build` | Build the website, the server and the Vercel function |
 | `npm run start` | Run the built server |
 | `npm run check` | Type-check the project |
+| `npm test` | Run every test below, one after the other |
 | `npm run test:map` | Tests for the country lookup behind the hover effect |
 | `npm run test:directory` | Tests for the links from the Research Focus Areas page into the directory |
 | `npm run test:relevance` | Tests for the research relevance policy |
@@ -169,8 +173,8 @@ when the policy cannot decide, a publication goes to human review instead of the
 
 **Vercel.** Pushing to `main` deploys. `npm run build` writes the website to
 `dist/public` and bundles the server into `api/index.mjs`, and `vercel.json` routes
-`/api/*` to that function. Set the settings from the table above in the Vercel
-project, not in the repository.
+`/api/*` to that function and sends the browser security headers. Set the settings
+from the table above in the Vercel project, not in the repository.
 
 **Your own server.** `deploy/selfhost/` has a Docker Compose setup, a setup script
 and a guide for running the database, sign-in and server on one Linux VM.
@@ -184,14 +188,23 @@ and a guide for running the database, sign-in and server on one Linux VM.
   and must never appear in a setting whose name starts with `VITE_`.
 - Contributor email addresses are not shown publicly. Only administrators can see
   them, through the server.
+- Publications held back by the relevance policy are not readable through the
+  public API until an administrator approves them.
+- `vercel.json` sends a content security policy and the other browser security
+  headers. A new outside service (a font host, an API) has to be added to that
+  policy before the browser will load it.
+- Check the packages for known vulnerabilities with `npm audit`. `npm audit fix`
+  applies the fixes that stay within the current major versions; never add
+  `--force` without reading what it upgrades. After a fix, run `npm run check`,
+  `npm run build` and `npm test` before committing.
 
 ## Contributing
 
 The quickest way to add an institution, a researcher or a paper is the
 [Submit page](https://dci-global-research-map.vercel.app/submit) on the live site.
 
-For code changes, open a pull request. Before you do, run `npm run check` and the
-tests that cover the area you touched.
+For code changes, open a pull request. Before you do, run `npm run check` and
+`npm test`.
 
 ## License
 
