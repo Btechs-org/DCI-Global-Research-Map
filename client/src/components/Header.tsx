@@ -1,5 +1,5 @@
 import { Link } from "wouter";
-import { Microscope, Shield, Menu } from "lucide-react";
+import { Microscope, Shield, Menu, LogOut } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
@@ -11,7 +11,7 @@ import { LayoutDashboard } from "lucide-react";
 
 export function Header() {
   const [isOpen, setIsOpen] = useState(false);
-  const { user, isStaff } = useAuth();
+  const { user, isStaff, logout } = useAuth();
   // Staff reach both surfaces, so an owner can see what a member sees without a
   // second account.
   const accountHref = !user ? "/login" : isStaff ? "/admin" : "/dashboard";
@@ -80,6 +80,12 @@ export function Header() {
               </Button>
             </Link>
           )}
+          {user && (
+            <Button variant="ghost" size="sm" className="font-mono text-xs" onClick={() => logout()}>
+              <LogOut className="mr-2 h-3.5 w-3.5" />
+              Sign out
+            </Button>
+          )}
         </nav>
 
         <Sheet open={isOpen} onOpenChange={setIsOpen}>
@@ -127,6 +133,16 @@ export function Header() {
                   {isStaff ? <LayoutDashboard className="h-4 w-4" /> : <AccountIcon className="h-4 w-4" />}
                   {isStaff ? "My dashboard" : accountLabel}
                 </Link>
+                {user && (
+                  <button
+                    type="button"
+                    className="text-lg font-medium text-muted-foreground hover:text-primary transition-colors flex items-center gap-2 border-b border-border/30 pb-4 text-left"
+                    onClick={() => { setIsOpen(false); logout(); }}
+                  >
+                    <LogOut className="h-4 w-4" />
+                    Sign out
+                  </button>
+                )}
               </div>
             </div>
           </SheetContent>
