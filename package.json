@@ -34,9 +34,11 @@
     "test:map": "tsx client/src/components/globe/countries.test.ts",
     "tag:contributors": "tsx script/run-sql.ts sql/phase-p-1-tag-contributors.sql",
     "test:directory": "tsx client/src/lib/directory-links.test.ts",
-    "test": "npm run -s test:map && npm run -s test:directory && npm run -s test:directory-filter && npm run -s test:profile && npm run -s test:two-step && npm run -s test:publication && npm run -s test:relevance && npm run -s test:attribution && npm run -s test:research && tsx script/lib/scope-rules.test.ts",
+    "test": "npm run -s test:map && npm run -s test:directory && npm run -s test:directory-filter && npm run -s test:profile && npm run -s test:two-step && npm run -s test:publication && npm run -s test:publisher-key && npm run -s test:relevance && npm run -s test:attribution && npm run -s test:research && tsx script/lib/scope-rules.test.ts",
     "test:two-step": "tsx client/src/lib/two-step.test.ts",
     "publish:data": "tsx script/publish-data.ts",
+    "publisher:key": "tsx script/make-publisher-key.ts",
+    "test:publisher-key": "tsx script/lib/publisher-key.test.ts",
     "test:publication": "tsx script/lib/publication.test.ts",
     "test:directory-filter": "tsx client/src/lib/directory-filter.test.ts",
     "test:profile": "tsx client/src/lib/profile-data.test.ts"

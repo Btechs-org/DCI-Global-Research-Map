@@ -4,16 +4,20 @@ name: Publish map data
 #   https://btechs-org.github.io/DCI-Global-Research-Map/data/manifest.json
 #
 # It runs every 15 minutes and whenever someone presses "Run workflow". It reads
-# the database exactly as a visitor's browser does, with the public key, so the
-# files can only hold what a visitor can already see. `npm run publish:data`
-# refuses a stronger key and refuses to publish a snapshot that fails its checks
-# (script/lib/publication.ts).
+# the database as the `publisher` role, which may read the public map and
+# nothing else (sql/phase-t-1-publisher-role.sql), so the files can only hold
+# what the public pages show. `npm run publish:data` refuses a stronger key and
+# refuses to publish a snapshot that fails its checks (script/lib/publication.ts).
 #
 # Nothing is deployed when the data has not changed since the last run.
 #
-# Needs: Pages set to "GitHub Actions" (Settings -> Pages), and the repository
+# Needs: Pages set to "GitHub Actions" (Settings -> Pages); the repository
 # variable SUPABASE_ANON_KEY holding the public key (not a secret: the same key
-# is in the website's own code).
+# is in the website's own code); and the repository secret
+# SUPABASE_PUBLISHER_KEY, made and stored in one line by someone who holds the
+# project's signing secret:
+#   npm run -s publisher:key | gh secret set SUPABASE_PUBLISHER_KEY
+# Without that secret the publisher reads as a visitor, with the public key.
 
 on:
   schedule:
@@ -51,11 +55,12 @@ jobs:
 
       - run: npm ci
 
-      - name: Write the files, reading the database as a visitor
+      - name: Write the files, reading the database as the publisher
         run: npm run -s publish:data -- site/data
         env:
           SUPABASE_URL: https://ivocskskzybhhyqhnovg.supabase.co
           SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
+          SUPABASE_PUBLISHER_KEY: ${{ secrets.SUPABASE_PUBLISHER_KEY }}
 
       - name: Has anything changed since the last publish?
         id: diff
