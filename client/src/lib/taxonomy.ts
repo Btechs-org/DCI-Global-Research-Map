@@ -20,6 +20,7 @@ export interface Contributor {
   state_region: string | null;
   headquarters: string | null;
   contributor_type_id: string | null;
+  place_id: string | null;
   contributor_type_label: string | null;
   founded: number | null;
   employees: string | null;

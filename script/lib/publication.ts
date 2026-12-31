@@ -13,6 +13,8 @@ export interface PublishedContributor {
   category_ids?: string[] | null;
   topic_slugs?: string[] | null;
   activity_ids?: string[] | null;
+  contributor_type_id?: string | null;
+  place_id?: string | null;
   [field: string]: unknown;
 }
 
@@ -26,7 +28,41 @@ export interface PublishedFacets {
   topics: PublishedFacet[];
 }
 
-export interface Snapshot { contributors: PublishedContributor[]; facets: PublishedFacets }
+export interface PlaceRow { id: string; parent_id: string | null; kind: string; slug: string }
+export interface PlaceRegionRow { region_id: string; place_id: string }
+
+export interface Snapshot {
+  contributors: PublishedContributor[];
+  facets: PublishedFacets;
+  /** For each place in the place filter, the ids of the places it covers. */
+  places: Record<string, string[]>;
+}
+
+/**
+ * What choosing a place in the filter covers. A region covers its listed
+ * members; a continent or country covers itself and everything beneath it.
+ * Mirrors public.place_ids_for() in the database, so the directory can filter
+ * by place without asking it.
+ */
+export function placeIdsBySlug(places: PlaceRow[], regions: PlaceRegionRow[], slugs: string[]): Record<string, string[]> {
+  const bySlug = new Map(places.map((p) => [p.slug, p]));
+  const children = new Map<string, string[]>();
+  for (const p of places) if (p.parent_id) children.set(p.parent_id, [...(children.get(p.parent_id) ?? []), p.id]);
+
+  const covered = (slug: string): string[] => {
+    const place = bySlug.get(slug);
+    if (!place) return [];
+    if (place.kind === "region") return regions.filter((r) => r.region_id === place.id).map((r) => r.place_id);
+    const ids: string[] = [];
+    for (let queue = [place.id]; queue.length; ) {
+      const id = queue.shift()!;
+      ids.push(id);
+      queue.push(...(children.get(id) ?? []));
+    }
+    return ids;
+  };
+  return Object.fromEntries(slugs.map((slug) => [slug, covered(slug).sort()]));
+}
 
 /** Fields the database returns to visitors that only the admin screens use. They stay out of the files. */
 const INTERNAL_FIELDS = ["needs_review"];
@@ -70,16 +106,24 @@ export function problemsIn(snapshot: Snapshot): string[] {
     seen.add(key);
   }
 
+  const disagree = (group: string, facet: PublishedFacet, counted: number) => {
+    if (counted !== facet.count) problems.push(`${group} "${facet.label}": the filter says ${facet.count}, the list has ${counted}`);
+  };
   const recount = (field: "category_ids" | "topic_slugs" | "activity_ids", slug: string) =>
     contributors.filter((c) => (c[field] ?? []).includes(slug)).length;
   const groups = [
     ["categories", "category_ids"], ["topics", "topic_slugs"], ["activities", "activity_ids"],
   ] as const;
   for (const [group, field] of groups) {
-    for (const facet of facets?.[group] ?? []) {
-      const counted = recount(field, facet.slug);
-      if (counted !== facet.count) problems.push(`${group} "${facet.label}": the filter says ${facet.count}, the list has ${counted}`);
-    }
+    for (const facet of facets?.[group] ?? []) disagree(group, facet, recount(field, facet.slug));
+  }
+  for (const facet of facets?.types ?? []) {
+    disagree("types", facet, contributors.filter((c) => c.contributor_type_id === facet.slug).length);
+  }
+  for (const facet of facets?.places ?? []) {
+    const covered = snapshot.places?.[facet.slug];
+    if (!covered) { problems.push(`places "${facet.label}": no list of the places it covers`); continue; }
+    disagree("places", facet, contributors.filter((c) => !!c.place_id && covered.includes(c.place_id)).length);
   }
   for (const group of ["places", "types", "categories", "activities", "topics"] as const) {
     if (!Array.isArray(facets?.[group])) problems.push(`the ${group} filter is missing`);
@@ -100,6 +144,7 @@ export function filesOf(snapshot: Snapshot, generatedAt: string): Record<string,
   const files: Record<string, string> = {
     "contributors.json": JSON.stringify(snapshot.contributors),
     "facets.json": JSON.stringify(snapshot.facets),
+    "places.json": JSON.stringify(snapshot.places),
   };
   const listing = Object.fromEntries(
     Object.entries(files).map(([name, text]) => [

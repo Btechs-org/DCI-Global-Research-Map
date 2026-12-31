@@ -10,7 +10,7 @@ import {
   Network, Scale, Users, Zap, type LucideIcon,
 } from "lucide-react";
 import { Link } from "wouter";
-import { fetchFacets, searchContributors } from "@/lib/taxonomy";
+import { publicContributors, publicFacets } from "@/lib/published";
 import { directoryHref, topicCountsByCategory } from "@/lib/directory-links";
 
 /** Icon and colour per research category. A category added later gets the fallback. */
@@ -32,8 +32,8 @@ const BADGE = "cursor-pointer hover:bg-primary/10 hover:text-primary hover:borde
 
 export default function Technologies() {
   // Same queries, and so the same cache, as the Entities page.
-  const facetsQuery = useQuery({ queryKey: ["facets"], queryFn: fetchFacets });
-  const listQuery = useQuery({ queryKey: ["contributors", {}], queryFn: () => searchContributors({}) });
+  const facetsQuery = useQuery({ queryKey: ["facets"], queryFn: publicFacets });
+  const listQuery = useQuery({ queryKey: ["contributors", {}], queryFn: () => publicContributors({}) });
 
   const isLoading = facetsQuery.isLoading || listQuery.isLoading;
   const error = facetsQuery.error ?? listQuery.error;

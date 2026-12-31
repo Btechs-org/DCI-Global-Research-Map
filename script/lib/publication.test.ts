@@ -1,5 +1,5 @@
 /** npm run test:publication. The checks a snapshot of the public map must pass before it is published. */
-import { countsOf, filesOf, forPublication, isPrivilegedKey, privateFields, problemsIn, type Snapshot } from "./publication";
+import { countsOf, filesOf, forPublication, isPrivilegedKey, placeIdsBySlug, privateFields, problemsIn, type Snapshot } from "./publication";
 
 let pass = 0;
 const failures: string[] = [];
@@ -11,12 +11,14 @@ const check = (what: string, got: unknown, want: unknown) => {
 
 const good = (): Snapshot => ({
   contributors: [
-    { id: "1", kind: "organization", slug: "mit", name: "MIT", category_ids: ["cryptography"], topic_slugs: ["bitcoin", "privacy"], activity_ids: ["research"] },
-    { id: "2", kind: "researcher", slug: "a-person", name: "A Person", category_ids: ["cryptography", "payments"], topic_slugs: ["bitcoin"], activity_ids: [] },
-    { id: "1", kind: "researcher", slug: "same-number", name: "Same Number", category_ids: null, topic_slugs: null, activity_ids: null },
+    { id: "1", kind: "organization", slug: "mit", name: "MIT", category_ids: ["cryptography"], topic_slugs: ["bitcoin", "privacy"], activity_ids: ["research"], contributor_type_id: "university", place_id: "boston" },
+    { id: "2", kind: "researcher", slug: "a-person", name: "A Person", category_ids: ["cryptography", "payments"], topic_slugs: ["bitcoin"], activity_ids: [], contributor_type_id: null, place_id: "kenya" },
+    { id: "1", kind: "researcher", slug: "same-number", name: "Same Number", category_ids: null, topic_slugs: null, activity_ids: null, place_id: "usa" },
   ],
+  places: { "north-america": ["boston", "north-america", "usa"], kenya: ["kenya"] },
   facets: {
-    places: [], types: [],
+    places: [{ slug: "north-america", label: "North America", count: 2 }, { slug: "kenya", label: "Kenya", count: 1 }],
+    types: [{ slug: "university", label: "University", count: 1 }],
     categories: [{ slug: "cryptography", label: "Cryptography", count: 2 }, { slug: "payments", label: "Payments", count: 1 }],
     topics: [{ slug: "bitcoin", label: "Bitcoin", count: 2 }, { slug: "privacy", label: "Privacy", count: 1 }],
     activities: [{ slug: "research", label: "Research", count: 1 }],
@@ -32,7 +34,24 @@ check("a category count that disagrees is refused", problems((s) => { s.facets.c
 check("the same entry twice is refused", problems((s) => { s.contributors.push({ ...s.contributors[0] }); }).some((p) => p.includes("listed twice")), true);
 check("an entry without a name is refused", problems((s) => { s.contributors[0].name = ""; }).some((p) => p.includes("missing")), true);
 check("an unknown kind is refused", problems((s) => { (s.contributors[0] as any).kind = "company"; }).some((p) => p.includes("unknown kind")), true);
-check("a missing filter group is refused", problems((s) => { delete (s.facets as any).places; }), ["the places filter is missing"]);
+check("a missing filter group is refused", problems((s) => { delete (s.facets as any).activities; }), ["the activities filter is missing"]);
+check("a type count that disagrees is refused", problems((s) => { s.facets.types[0].count = 2; }), ['types "University": the filter says 2, the list has 1']);
+check("a place count that disagrees is refused", problems((s) => { s.places["north-america"] = ["usa"]; }), ['places "North America": the filter says 2, the list has 1']);
+check("a place with no list of what it covers is refused", problems((s) => { delete s.places.kenya; }), ['places "Kenya": no list of the places it covers']);
+
+const tree = [
+  { id: "na", parent_id: null, kind: "continent", slug: "north-america" },
+  { id: "us", parent_id: "na", kind: "country", slug: "united-states" },
+  { id: "ma", parent_id: "us", kind: "country", slug: "massachusetts" },
+  { id: "ke", parent_id: null, kind: "country", slug: "kenya" },
+  { id: "g7", parent_id: null, kind: "region", slug: "g7" },
+];
+const covered = placeIdsBySlug(tree, [{ region_id: "g7", place_id: "us" }], ["north-america", "united-states", "kenya", "g7", "nowhere"]);
+check("a continent covers itself and everything beneath it", covered["north-america"], ["ma", "na", "us"]);
+check("a country covers itself and its own parts", covered["united-states"], ["ma", "us"]);
+check("a place with nothing beneath it covers itself", covered.kenya, ["ke"]);
+check("a region covers its listed members only, not itself or their parts", covered.g7, ["us"]);
+check("an unknown place covers nothing", covered.nowhere, []);
 check("an email field is refused", problems((s) => { s.contributors[1].email = "x@y.example"; }), ["private field in the output: contributors[1].email"]);
 check("a private field nested deeper is found", privateFields({ a: [{ b: { submitter_email: "x" } }] }), ["a[0].b.submitter_email"]);
 check("ordinary fields are not flagged", privateFields({ name: "x", description: "contact us", topic_slugs: ["privacy"] }), []);
@@ -42,7 +61,7 @@ check("the admin-only review flag is left out", forPublication([{ id: "1", kind:
 check("counts by kind", countsOf(good().contributors), { organizations: 1, researchers: 2, total: 3 });
 const files = filesOf(good(), "2026-12-31T00:00:00.000Z");
 const manifest = JSON.parse(files["manifest.json"]);
-check("three files", Object.keys(files).sort(), ["contributors.json", "facets.json", "manifest.json"]);
+check("four files", Object.keys(files).sort(), ["contributors.json", "facets.json", "manifest.json", "places.json"]);
 check("the manifest lists the other two with their size", [manifest.files["contributors.json"].bytes, manifest.files["facets.json"].bytes], [Buffer.byteLength(files["contributors.json"]), Buffer.byteLength(files["facets.json"])]);
 check("the manifest carries the counts and the time", [manifest.counts.total, manifest.generated_at, manifest.format], [3, "2026-12-31T00:00:00.000Z", 1]);
 check("the same snapshot gives the same checksum", filesOf(good(), "x")["manifest.json"], filesOf(good(), "x")["manifest.json"]);
