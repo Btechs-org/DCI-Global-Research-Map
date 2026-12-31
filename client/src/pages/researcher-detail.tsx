@@ -1,5 +1,4 @@
 import { useRoute, Link } from "wouter";
-import { fetchResearcherWorks } from "@/lib/participation";
 import { CommentThread } from "@/components/CommentThread";
 import { WorksSection } from "@/components/WorksSection";
 import { InterestButton } from "@/components/InterestButton";
@@ -16,7 +15,7 @@ import {
   ExternalLink, User, Microscope, Map as MapIcon,
 } from "lucide-react";
 import { fetchResearcherBySlug } from "@/lib/data";
-import { fetchTaxonomyFor, fetchAffiliationsForResearcher, fetchPeopleAtEntity } from "@/lib/taxonomy";
+import { publicAffiliationsOf, publicPeopleAt, publicResearcherWorks, publicTaxonomyFor } from "@/lib/published";
 
 export default function ResearcherDetail() {
   const [, params] = useRoute("/researcher/:slug");
@@ -36,19 +35,19 @@ export default function ResearcherDetail() {
   // ones are kept with their end date rather than overwritten.
   const { data: affiliations = [] } = useQuery({
     queryKey: ["researcher-affiliations", researcher?.id],
-    queryFn: () => fetchAffiliationsForResearcher(researcher!.id),
+    queryFn: () => publicAffiliationsOf(researcher!.id),
     enabled: !!researcher?.id,
   });
 
   const { data: taxonomy } = useQuery({
     queryKey: ["researcher-taxonomy", researcher?.id],
-    queryFn: () => fetchTaxonomyFor("researcher", researcher!.id),
+    queryFn: () => publicTaxonomyFor("researcher", researcher!.id),
     enabled: !!researcher?.id,
   });
 
   const { data: works = [], isLoading: worksLoading } = useQuery({
     queryKey: ["researcher-works", researcher?.id],
-    queryFn: () => fetchResearcherWorks(researcher!.id),
+    queryFn: () => publicResearcherWorks(researcher!.id),
     enabled: !!researcher?.id,
   });
 
@@ -57,7 +56,7 @@ export default function ResearcherDetail() {
 
   const { data: colleagueRows = [] } = useQuery({
     queryKey: ["entity-people", entity?.id],
-    queryFn: () => fetchPeopleAtEntity(entity!.id),
+    queryFn: () => publicPeopleAt(entity!.id),
     enabled: !!entity?.id,
   });
 

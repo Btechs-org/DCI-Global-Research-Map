@@ -41,6 +41,15 @@ export const RESEARCHER_FIELDS = [
   "source_links", "country", "city", "entity_id",
 ];
 
+/** The rest of a profile page: who is affiliated with which institution, and the papers visitors may see. */
+export interface PublishedAffiliation { id: string; researcher_id: string; entity_id: string; [field: string]: unknown }
+export interface PublishedWork { id: string; title: string; [field: string]: unknown }
+export interface PublishedWorkAuthor { work_id: string; researcher_id: string; [field: string]: unknown }
+
+export const AFFILIATION_FIELDS = ["id", "researcher_id", "entity_id", "role", "started_on", "ended_on", "is_primary"];
+export const WORK_FIELDS = ["id", "title", "url", "review_status", "abstract", "venue", "published_on"];
+export const WORK_AUTHOR_FIELDS = ["work_id", "researcher_id", "author_order"];
+
 export interface PlaceRow { id: string; parent_id: string | null; kind: string; slug: string }
 export interface PlaceRegionRow { region_id: string; place_id: string }
 
@@ -53,6 +62,10 @@ export interface Snapshot {
   entities: PublishedRecord[];
   /** Researchers, for the map and their profile pages. */
   researchers: PublishedRecord[];
+  affiliations: PublishedAffiliation[];
+  /** In title order, which the profile pages rely on. */
+  works: PublishedWork[];
+  work_authors: PublishedWorkAuthor[];
 }
 
 /**
@@ -133,6 +146,10 @@ export function problemsIn(snapshot: Snapshot): string[] {
   ] as const;
   for (const [group, field] of groups) {
     for (const facet of facets?.[group] ?? []) disagree(group, facet, recount(field, facet.slug));
+    // A profile page labels these from the filter, so one the filter lacks would vanish from the page.
+    const listed = new Set((facets?.[group] ?? []).map((f) => f.slug));
+    const unlisted = contributors.filter((c) => (c[field] ?? []).some((slug) => !listed.has(slug))).length;
+    if (unlisted && Array.isArray(facets?.[group])) problems.push(`${group}: ${unlisted} ${unlisted === 1 ? "entry carries" : "entries carry"} one the filter does not list`);
   }
   for (const facet of facets?.types ?? []) {
     disagree("types", facet, contributors.filter((c) => c.contributor_type_id === facet.slug).length);
@@ -167,6 +184,28 @@ export function problemsIn(snapshot: Snapshot): string[] {
     }
   }
 
+  // Affiliations and papers must point at entries the directory lists, or a profile page would link nowhere.
+  const idsOf = (kind: string) => new Set(contributors.filter((c) => c.kind === kind).map((c) => String(c.id)));
+  const institutions = idsOf("organization"), people = idsOf("researcher");
+  const lists = [
+    ["affiliations", snapshot.affiliations, AFFILIATION_FIELDS],
+    ["papers", snapshot.works, WORK_FIELDS],
+    ["authors of papers", snapshot.work_authors, WORK_AUTHOR_FIELDS],
+  ] as const;
+  for (const [label, rows, allowed] of lists) {
+    if (!Array.isArray(rows) || rows.length === 0) { problems.push(`the list of ${label} is empty`); continue; }
+    const extra = new Set(rows.flatMap((r) => Object.keys(r).filter((field) => !allowed.includes(field))));
+    if (extra.size) problems.push(`${label}: unexpected field ${[...extra].join(", ")}`);
+  }
+  const affiliations = snapshot.affiliations ?? [], works = snapshot.works ?? [], authors = snapshot.work_authors ?? [];
+  const adrift = affiliations.filter((a) => !people.has(String(a.researcher_id)) || !institutions.has(String(a.entity_id))).length;
+  if (adrift) problems.push(`affiliations: ${adrift} point at a researcher or institution the directory does not list`);
+  const workIds = new Set(works.map((w) => w.id));
+  if (workIds.size !== works.length) problems.push("papers: one is listed twice");
+  if (works.some((w) => !w.id || !w.title)) problems.push("papers: one is missing its id or title");
+  const orphaned = authors.filter((a) => !workIds.has(a.work_id) || !people.has(String(a.researcher_id))).length;
+  if (orphaned) problems.push(`authors of papers: ${orphaned} point at a paper or researcher that is not published`);
+
   for (const where of privateFields(snapshot)) problems.push(`private field in the output: ${where}`);
   return problems;
 }
@@ -185,6 +224,9 @@ export function filesOf(snapshot: Snapshot, generatedAt: string): Record<string,
     "places.json": JSON.stringify(snapshot.places),
     "entities.json": JSON.stringify(snapshot.entities),
     "researchers.json": JSON.stringify(snapshot.researchers),
+    "affiliations.json": JSON.stringify(snapshot.affiliations),
+    "works.json": JSON.stringify(snapshot.works),
+    "work_authors.json": JSON.stringify(snapshot.work_authors),
   };
   const listing = Object.fromEntries(
     Object.entries(files).map(([name, text]) => [

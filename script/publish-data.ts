@@ -14,8 +14,10 @@ import { mkdir, rename, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { config } from "dotenv";
 import {
-  countsOf, ENTITY_FIELDS, filesOf, forPublication, isPrivilegedKey, placeIdsBySlug, problemsIn, RESEARCHER_FIELDS,
-  type PlaceRegionRow, type PlaceRow, type PublishedContributor, type PublishedFacets, type PublishedRecord, type Snapshot,
+  AFFILIATION_FIELDS, countsOf, ENTITY_FIELDS, filesOf, forPublication, isPrivilegedKey, placeIdsBySlug, problemsIn,
+  RESEARCHER_FIELDS, WORK_AUTHOR_FIELDS, WORK_FIELDS,
+  type PlaceRegionRow, type PlaceRow, type PublishedAffiliation, type PublishedContributor, type PublishedFacets,
+  type PublishedRecord, type PublishedWork, type PublishedWorkAuthor, type Snapshot,
 } from "./lib/publication";
 
 config({ path: resolve(process.cwd(), ".env.local"), quiet: true });
@@ -43,13 +45,23 @@ async function rpc<T>(name: string, args: Record<string, unknown> = {}): Promise
   return (await response.json()) as T;
 }
 
-/** Every row of one public table, read the way the website reads it. */
-async function table<T>(name: string, columns: string, order = ""): Promise<T[]> {
-  const response = await fetch(`${url}/rest/v1/${name}?select=${columns}${order ? `&order=${order}` : ""}`, {
-    headers: { apikey: key, Authorization: `Bearer ${key}` },
-  }).catch((e: Error) => stop(`Could not reach the database at ${new URL(url).host}: ${e.message}. Nothing was published.`));
-  if (!response.ok) stop(`${name} answered ${response.status}: ${(await response.text()).slice(0, 200)}`);
-  return (await response.json()) as T[];
+/**
+ * Every row of one public table that a visitor may read. The database returns
+ * at most a set number of rows per request, so this asks again from where the
+ * last answer stopped until an answer comes back empty. `order` must put the
+ * rows in one fixed order, or pages could overlap.
+ */
+async function table<T>(name: string, columns: string, order: string): Promise<T[]> {
+  const rows: T[] = [];
+  for (;;) {
+    const response = await fetch(`${url}/rest/v1/${name}?select=${columns}&order=${order}&offset=${rows.length}`, {
+      headers: { apikey: key, Authorization: `Bearer ${key}` },
+    }).catch((e: Error) => stop(`Could not reach the database at ${new URL(url).host}: ${e.message}. Nothing was published.`));
+    if (!response.ok) stop(`${name} answered ${response.status}: ${(await response.text()).slice(0, 200)}`);
+    const page = (await response.json()) as T[];
+    if (page.length === 0) return rows;
+    rows.push(...page);
+  }
 }
 
 const facets = await rpc<PublishedFacets>("contributor_facets");
@@ -61,13 +73,17 @@ const snapshot: Snapshot = {
   })),
   facets,
   places: placeIdsBySlug(
-    await table<PlaceRow>("places", "id,parent_id,kind,slug"),
-    await table<PlaceRegionRow>("place_regions", "region_id,place_id"),
+    await table<PlaceRow>("places", "id,parent_id,kind,slug", "id"),
+    await table<PlaceRegionRow>("place_regions", "region_id,place_id", "region_id,place_id"),
     (facets.places ?? []).map((p) => p.slug),
   ),
   // Only the columns the pages use, in the order the pages show them.
-  entities: await table<PublishedRecord>("entities", ENTITY_FIELDS.join(","), "name"),
-  researchers: await table<PublishedRecord>("researchers", RESEARCHER_FIELDS.join(","), "name"),
+  entities: await table<PublishedRecord>("entities", ENTITY_FIELDS.join(","), "name,id"),
+  researchers: await table<PublishedRecord>("researchers", RESEARCHER_FIELDS.join(","), "name,id"),
+  affiliations: await table<PublishedAffiliation>("affiliations", AFFILIATION_FIELDS.join(","), "created_at,id"),
+  // Only papers a visitor may see: the database holds back the rest from this key.
+  works: await table<PublishedWork>("works", WORK_FIELDS.join(","), "title,id"),
+  work_authors: await table<PublishedWorkAuthor>("work_authors", WORK_AUTHOR_FIELDS.join(","), "work_id,researcher_id"),
 };
 
 const problems = problemsIn(snapshot);

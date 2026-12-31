@@ -303,7 +303,7 @@ export function WorksSection({
                             : w.author_name}
                         </span>
                       )}
-                      {w.rebuttal_count > 0 && (
+                      {!!w.rebuttal_count && (
                         <Badge variant="outline" className="text-[10px] gap-1">
                           <MessageSquareWarning className="h-3 w-3" />
                           {w.rebuttal_count} response{w.rebuttal_count === 1 ? '' : 's'}

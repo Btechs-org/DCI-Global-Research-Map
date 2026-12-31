@@ -1,5 +1,4 @@
 import { useRoute } from "wouter";
-import { fetchEntityWorks } from "@/lib/participation";
 import { CommentThread } from "@/components/CommentThread";
 import { WorksSection } from "@/components/WorksSection";
 import { InterestButton } from "@/components/InterestButton";
@@ -27,7 +26,7 @@ import { Link } from "wouter";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { fetchEntityBySlug } from "@/lib/data";
-import { fetchTaxonomyFor, fetchPeopleAtEntity, fetchEntityPublications } from "@/lib/taxonomy";
+import { publicEntityPublications, publicEntityWorks, publicPeopleAt, publicTaxonomyFor } from "@/lib/published";
 import { PaperLink } from "@/components/PaperList";
 
 interface Entity {
@@ -67,7 +66,7 @@ export default function EntityDetail() {
   // appears under each.
   const { data: affiliations = [] } = useQuery({
     queryKey: ["entity-people", entity?.id],
-    queryFn: () => fetchPeopleAtEntity(entity!.id),
+    queryFn: () => publicPeopleAt(entity!.id),
     enabled: !!entity?.id,
   });
 
@@ -76,18 +75,18 @@ export default function EntityDetail() {
   const { data: publications = [] } = useQuery({
     queryKey: ["entity-publications", entity?.id],
     enabled: !!entity?.id,
-    queryFn: () => fetchEntityPublications(entity!.id),
+    queryFn: () => publicEntityPublications(entity!.id),
   });
 
   const { data: works = [], isLoading: worksLoading } = useQuery({
     queryKey: ["entity-works", entity?.id],
-    queryFn: () => fetchEntityWorks(entity!.id),
+    queryFn: () => publicEntityWorks(entity!.id),
     enabled: !!entity?.id,
   });
 
   const { data: taxonomy } = useQuery({
     queryKey: ["entity-taxonomy", entity?.id],
-    queryFn: () => fetchTaxonomyFor("organization", entity!.id),
+    queryFn: () => publicTaxonomyFor("organization", entity!.id),
     enabled: !!entity?.id,
   });
 

@@ -136,8 +136,9 @@ export interface WorkRow {
   title: string;
   url: string | null;
   review_status: 'peer_reviewed' | 'preprint' | 'independent' | 'unknown';
-  rebuttal_count: number;
-  interest_count: number;
+  /** Verified responses. Absent when the row comes from the published files. */
+  rebuttal_count?: number;
+  interest_count?: number | null;
   author_name?: string;
   author_slug?: string;
   /** From OpenAlex where available. Null is common and means not supplied. */

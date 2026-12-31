@@ -18,6 +18,9 @@ const good = (): Snapshot => ({
   places: { "north-america": ["boston", "north-america", "usa"], kenya: ["kenya"] },
   entities: [{ id: "1", slug: "mit", name: "MIT", latitude: 42.36, longitude: -71.09 }],
   researchers: [{ id: "2", slug: "a-person", name: "A Person", entity_id: "1" }, { id: "1", slug: "same-number", name: "Same Number", entity_id: null }],
+  affiliations: [{ id: "a1", researcher_id: "2", entity_id: "1", role: "Professor", started_on: null, ended_on: null, is_primary: true }],
+  works: [{ id: "w1", title: "A paper", url: null, review_status: "unknown", abstract: null, venue: null, published_on: "2020-01-01" }],
+  work_authors: [{ work_id: "w1", researcher_id: "2", author_order: 1 }],
   facets: {
     places: [{ slug: "north-america", label: "North America", count: 2 }, { slug: "kenya", label: "Kenya", count: 1 }],
     types: [{ slug: "university", label: "University", count: 1 }],
@@ -66,10 +69,21 @@ check("an empty map list is refused", problems((s) => { s.entities = []; }), ["t
 check("a column the pages do not use is refused", problems((s) => { s.researchers[0].needs_review = true; }), ["researchers for the map: unexpected field needs_review"]);
 check("a map entry without a slug is refused", problems((s) => { s.entities[0].slug = ""; }), ["institutions for the map: an entry is missing its id, slug or name"]);
 
+check("a category on an entry that the filter does not list is refused", problems((s) => { s.contributors[2].category_ids = ["retired"]; }), ["categories: 1 entry carries one the filter does not list"]);
+check("an empty list of papers is refused", problems((s) => { s.works = []; }).includes("the list of papers is empty"), true);
+check("an empty list of affiliations is refused", problems((s) => { s.affiliations = []; }), ["the list of affiliations is empty"]);
+check("an affiliation with an institution the directory lacks is refused", problems((s) => { s.affiliations[0].entity_id = "9"; }), ["affiliations: 1 point at a researcher or institution the directory does not list"]);
+check("an affiliation pointing at an institution's number used as a researcher is refused", problems((s) => { s.affiliations[0].researcher_id = "3"; }).length, 1);
+check("a paper column the pages do not use is refused", problems((s) => { s.works[0].visibility = "public"; }), ["papers: unexpected field visibility"]);
+check("the same paper twice is refused", problems((s) => { s.works.push({ ...s.works[0] }); }), ["papers: one is listed twice"]);
+check("a paper without a title is refused", problems((s) => { s.works[0].title = ""; }), ["papers: one is missing its id or title"]);
+check("an author of a paper that is not published is refused", problems((s) => { s.work_authors.push({ work_id: "held-back", researcher_id: "2", author_order: 1 }); }), ["authors of papers: 1 point at a paper or researcher that is not published"]);
+check("an author who is not in the directory is refused", problems((s) => { s.work_authors[0].researcher_id = "9"; }).length, 1);
+
 check("counts by kind", countsOf(good().contributors), { organizations: 1, researchers: 2, total: 3 });
 const files = filesOf(good(), "2026-12-31T00:00:00.000Z");
 const manifest = JSON.parse(files["manifest.json"]);
-check("six files", Object.keys(files).sort(), ["contributors.json", "entities.json", "facets.json", "manifest.json", "places.json", "researchers.json"]);
+check("nine files", Object.keys(files).sort(), ["affiliations.json", "contributors.json", "entities.json", "facets.json", "manifest.json", "places.json", "researchers.json", "work_authors.json", "works.json"]);
 check("the manifest lists the other two with their size", [manifest.files["contributors.json"].bytes, manifest.files["facets.json"].bytes], [Buffer.byteLength(files["contributors.json"]), Buffer.byteLength(files["facets.json"])]);
 check("the manifest carries the counts and the time", [manifest.counts.total, manifest.generated_at, manifest.format], [3, "2026-12-31T00:00:00.000Z", 1]);
 check("the same snapshot gives the same checksum", filesOf(good(), "x")["manifest.json"], filesOf(good(), "x")["manifest.json"]);

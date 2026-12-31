@@ -256,6 +256,16 @@ export interface EntityPublication extends Paper {
   author_slug: string;
 }
 
+/** The database's rows, or the same rows worked out from the published files, as the page shows them. */
+export function toEntityPublications(rows: { title: string; url: string | null; author_name: string; author_slug: string }[]): EntityPublication[] {
+  return rows
+    .map((r) => {
+      const [paper] = normalizePapers([{ title: r.title, url: r.url }]);
+      return paper ? { ...paper, author_name: r.author_name, author_slug: r.author_slug } : null;
+    })
+    .filter(Boolean) as EntityPublication[];
+}
+
 /**
  * Publications for an organisation, drawn from its affiliated researchers.
  * Institutions have no papers field of their own.
@@ -263,12 +273,7 @@ export interface EntityPublication extends Paper {
 export async function fetchEntityPublications(entityId: string): Promise<EntityPublication[]> {
   const { data, error } = await supabase.rpc('entity_publications', { p_entity_id: entityId });
   if (error) throw error;
-  return (data ?? [])
-    .map((r: any) => {
-      const [paper] = normalizePapers([{ title: r.title, url: r.url }]);
-      return paper ? { ...paper, author_name: r.author_name, author_slug: r.author_slug } : null;
-    })
-    .filter(Boolean) as EntityPublication[];
+  return toEntityPublications(data ?? []);
 }
 
 export interface ContributorCounts { organizations: number; researchers: number; total: number }
