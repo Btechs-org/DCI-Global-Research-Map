@@ -4,8 +4,8 @@
 #   docker build -t dci-map-api .
 #   docker run --rm -p 3000:3000 --env-file .env.local dci-map-api
 #
-# The first two stages use the full image because better-sqlite3 is a native
-# module and may need compiling. All three share Debian bookworm.
+# The first two stages use the full image, which has the build tools an
+# optional native package (bufferutil) may need. All three share Debian bookworm.
 
 FROM node:22-bookworm AS deps
 WORKDIR /app
