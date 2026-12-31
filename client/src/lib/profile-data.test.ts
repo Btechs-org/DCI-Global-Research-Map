@@ -1,7 +1,7 @@
 /** npm run test:profile. The profile pages' affiliations, classification and papers, worked out from the published files. */
 import {
-  affiliationsOf, entityPublicationRows, entityWorks, peopleAt, researcherWorks, taxonomyOf,
-  type AffiliationRow, type PublishedWork, type WorkAuthorRow,
+  affiliationsOf, commentsOf, entityPublicationRows, entityWorks, interestCountsOf, peopleAt, researcherWorks, responsesOf, taxonomyOf,
+  type AffiliationRow, type InterestRow, type PublishedComment, type PublishedResponse, type PublishedWork, type WorkAuthorRow,
 } from "./profile-data";
 import type { Contributor } from "./taxonomy";
 
@@ -39,6 +39,11 @@ const authors: WorkAuthorRow[] = [
   { work_id: "w4", researcher_id: "r3", author_order: 1 },
 ];
 
+const response = (id: string, work_id: string): PublishedResponse =>
+  ({ id, work_id, response_title: `Reply ${id}`, response_url: null, response_venue: null, response_kind: "reply", published_on: null, status: "verified", on_map_work_id: null, created_at: "2026-12-01T00:00:00Z" });
+// Newest first, as the file is published.
+const responses = [response("p2", "w1"), response("p1", "w1"), response("p3", "w4")];
+
 const mine = affiliationsOf("r1", affiliations, contributors);
 check("a researcher's primary affiliation comes first", mine.map((a) => a.id), ["a2", "a1"]);
 check("each affiliation carries its institution", mine[0].entities, { id: "eth", slug: "eth", name: "ETH", city: "Zurich", country: "CH", description: null });
@@ -64,16 +69,34 @@ check("an institution's listed papers, by author then title, ignoring case", ent
 check("a paper without a link has none, and one without a title is left out", entityPublicationRows("mit", affiliations, contributors).map((p) => p.url), [null, null, "https://a.example/z"]);
 check("an institution with nobody has no papers", entityPublicationRows("nowhere-else", affiliations, contributors), []);
 
-check("a researcher's papers by author position, then title, unknown position last", researcherWorks("r1", works, authors).map((w) => w.title), ["Gamma", "Beta", "Alpha"]);
-check("papers in the same position stay in title order", researcherWorks("r1", works, authors.map((a) => ({ ...a, author_order: 1 }))).map((w) => w.title), ["Alpha", "Beta", "Gamma"]);
-check("a paper row has the fields the page shows", researcherWorks("r3", works, authors), [{ work_id: "w4", title: "Unrelated", url: null, review_status: "unknown", abstract: null, venue: null, published_on: null }]);
+check("a researcher's papers by author position, then title, unknown position last", researcherWorks("r1", works, authors, responses).map((w) => w.title), ["Gamma", "Beta", "Alpha"]);
+check("papers in the same position stay in title order", researcherWorks("r1", works, authors.map((a) => ({ ...a, author_order: 1 })), responses).map((w) => w.title), ["Alpha", "Beta", "Gamma"]);
+check("a paper row has the fields the page shows", researcherWorks("r3", works, authors, responses), [{ work_id: "w4", title: "Unrelated", url: null, review_status: "unknown", rebuttal_count: 1, abstract: null, venue: null, published_on: null }]);
+check("each paper counts its own verified responses", researcherWorks("r1", works, authors, responses).map((w) => [w.title, w.rebuttal_count]), [["Gamma", 0], ["Beta", 2], ["Alpha", 0]]);
 
-const atMit = entityWorks("mit", works, authors, affiliations, contributors);
+const atMit = entityWorks("mit", works, authors, affiliations, contributors, responses);
 check("an institution's papers appear once each, in id order", atMit.map((w) => w.work_id), ["w1", "w2", "w3"]);
 check("each is credited to its earliest-listed author there", atMit.map((w) => w.author_slug), ["adam", "zoe", "zoe"]);
-check("two of its people in the same position: the name decides", entityWorks("mit", works, [...authors, { work_id: "w2", researcher_id: "r2", author_order: 1 }], affiliations, contributors).map((w) => w.author_slug), ["adam", "adam", "zoe"]);
-check("only that institution's people count", entityWorks("eth", works, authors, affiliations, contributors).map((w) => [w.work_id, w.author_name]), [["w1", "Zoe"], ["w2", "Zoe"], ["w3", "Zoe"]]);
-check("an institution with nobody has no works", entityWorks("nowhere-else", works, authors, affiliations, contributors), []);
+check("two of its people in the same position: the name decides", entityWorks("mit", works, [...authors, { work_id: "w2", researcher_id: "r2", author_order: 1 }], affiliations, contributors, responses).map((w) => w.author_slug), ["adam", "adam", "zoe"]);
+check("only that institution's people count", entityWorks("eth", works, authors, affiliations, contributors, responses).map((w) => [w.work_id, w.author_name]), [["w1", "Zoe"], ["w2", "Zoe"], ["w3", "Zoe"]]);
+check("an institution with nobody has no works", entityWorks("nowhere-else", works, authors, affiliations, contributors, responses), []);
+
+const interest: InterestRow[] = [
+  { subject_type: "entity", subject_id: "mit", interest_count: 4 },
+  { subject_type: "researcher", subject_id: "mit", interest_count: 9 },
+  { subject_type: "work", subject_id: "w1", interest_count: 2 },
+];
+check("interest counts for the ones asked about, of that kind only", interestCountsOf("entity", ["mit", "eth"], interest), { mit: 4 });
+check("nobody interested gives no entry, so the page shows zero", interestCountsOf("work", ["w2"], interest), {});
+
+const comment = (id: string, subject_type: any, subject_id: string): PublishedComment =>
+  ({ id, subject_type, subject_id, body: `Comment ${id}`, relationship: "none", relationship_detail: null, created_at: "2026-12-01T00:00:00Z", author_name: "Member", author_is_pseudonymous: false });
+const comments = [comment("c3", "entity", "mit"), comment("c2", "researcher", "mit"), comment("c1", "entity", "mit")];
+check("the comments on one profile, in the file's order", commentsOf("entity", "mit", comments).map((c) => c.id), ["c3", "c1"]);
+check("a comment row is what the page expects, and never the visitor's own", commentsOf("researcher", "mit", comments), [{ id: "c2", body: "Comment c2", relationship: "none", relationship_detail: null, created_at: "2026-12-01T00:00:00Z", author_name: "Member", author_is_pseudonymous: false, is_mine: false }]);
+check("the responses to one paper, in the file's order", responsesOf("w1", responses).map((r) => r.id), ["p2", "p1"]);
+check("a response row is what the page expects", responsesOf("w4", responses), [{ id: "p3", response_title: "Reply p3", response_url: null, response_venue: null, response_kind: "reply", published_on: null, status: "verified", on_map_work_id: null, is_mine: false }]);
+check("a paper with no responses has none", responsesOf("w2", responses), []);
 
 console.log(`\n${pass} passed, ${failures.length} failed`);
 for (const f of failures) console.log(`\nFAIL  ${f}`);

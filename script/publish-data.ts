@@ -14,10 +14,12 @@ import { mkdir, rename, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { config } from "dotenv";
 import {
-  AFFILIATION_FIELDS, countsOf, ENTITY_FIELDS, filesOf, forPublication, isPrivilegedKey, placeIdsBySlug, problemsIn,
-  RESEARCHER_FIELDS, WORK_AUTHOR_FIELDS, WORK_FIELDS,
-  type PlaceRegionRow, type PlaceRow, type PublishedAffiliation, type PublishedContributor, type PublishedFacets,
-  type PublishedRecord, type PublishedWork, type PublishedWorkAuthor, type Snapshot,
+  ACTIVITY_FIELDS, ACTIVITY_SHOWN, AFFILIATION_FIELDS, COMMENT_FIELDS, countsOf, ENTITY_FIELDS, filesOf,
+  forPublication, INTEREST_FIELDS, isPrivilegedKey, onlyShownSubjects, placeIdsBySlug, problemsIn, RESEARCHER_FIELDS,
+  RESPONSE_FIELDS, WORK_AUTHOR_FIELDS, WORK_FIELDS,
+  type PlaceRegionRow, type PlaceRow, type PublishedAffiliation, type PublishedComment, type PublishedContributor,
+  type PublishedFacets, type PublishedInterest, type PublishedRecord, type PublishedResponse,
+  type PublishedVocabularyEntry, type PublishedWork, type PublishedWorkAuthor, type Snapshot,
 } from "./lib/publication";
 
 config({ path: resolve(process.cwd(), ".env.local"), quiet: true });
@@ -46,26 +48,30 @@ async function rpc<T>(name: string, args: Record<string, unknown> = {}): Promise
 }
 
 /**
- * Every row of one public table that a visitor may read. The database returns
+ * Every row of one public table, view or function result that a visitor may read. The database returns
  * at most a set number of rows per request, so this asks again from where the
  * last answer stopped until an answer comes back empty. `order` must put the
- * rows in one fixed order, or pages could overlap.
+ * rows in one fixed order, or pages could overlap, and for a function it may
+ * only name columns that are also asked for. `atMost` stops after that many rows.
  */
-async function table<T>(name: string, columns: string, order: string): Promise<T[]> {
+async function table<T>(name: string, columns: string, order: string, atMost = Infinity): Promise<T[]> {
   const rows: T[] = [];
   for (;;) {
-    const response = await fetch(`${url}/rest/v1/${name}?select=${columns}&order=${order}&offset=${rows.length}`, {
+    const limit = Number.isFinite(atMost) ? `&limit=${atMost - rows.length}` : "";
+    const response = await fetch(`${url}/rest/v1/${name}?select=${columns}&order=${order}&offset=${rows.length}${limit}`, {
       headers: { apikey: key, Authorization: `Bearer ${key}` },
     }).catch((e: Error) => stop(`Could not reach the database at ${new URL(url).host}: ${e.message}. Nothing was published.`));
     if (!response.ok) stop(`${name} answered ${response.status}: ${(await response.text()).slice(0, 200)}`);
     const page = (await response.json()) as T[];
-    if (page.length === 0) return rows;
     rows.push(...page);
+    if (page.length === 0 || rows.length >= atMost) return rows;
   }
 }
 
 const facets = await rpc<PublishedFacets>("contributor_facets");
-const snapshot: Snapshot = {
+const vocabulary = (name: string, columns = "id,label,description") =>
+  table<PublishedVocabularyEntry>(name, columns, "sort_order,id");
+const snapshot: Snapshot = onlyShownSubjects({
   // The same call the directory makes with no filter chosen.
   contributors: forPublication(await rpc<PublishedContributor[]>("search_contributors", {
     p_search: null, p_kind: null, p_place: null, p_type: null,
@@ -84,7 +90,19 @@ const snapshot: Snapshot = {
   // Only papers a visitor may see: the database holds back the rest from this key.
   works: await table<PublishedWork>("works", WORK_FIELDS.join(","), "title,id"),
   work_authors: await table<PublishedWorkAuthor>("work_authors", WORK_AUTHOR_FIELDS.join(","), "work_id,researcher_id"),
-};
+  interest: await table<PublishedInterest>("interest_counts", INTEREST_FIELDS.join(","), "subject_type,subject_id"),
+  // Two functions that return, for every subject at once, what a visitor can already read one page at a time
+  // (sql/phase-s-1-publish-comments-and-responses.sql). Newest first, as the pages show them.
+  comments: await table<PublishedComment>("rpc/published_comments", COMMENT_FIELDS.join(","), "created_at.desc,id"),
+  responses: await table<PublishedResponse>("rpc/published_rebuttals", RESPONSE_FIELDS.join(","), "created_at.desc,id"),
+  // What the submit form chooses from, in the order the form lists it.
+  vocabulary: {
+    contributorTypes: await vocabulary("contributor_types"),
+    categories: await vocabulary("research_categories"),
+    activities: await vocabulary("activities", "id,label,description,color"),
+  },
+  activity: await table<Record<string, unknown>>("activity_public", ACTIVITY_FIELDS.join(","), "occurred_at.desc,ref_id", ACTIVITY_SHOWN),
+});
 
 const problems = problemsIn(snapshot);
 if (problems.length) {

@@ -5,15 +5,21 @@
  * directly, because they need the current state and fields that are not published.
  */
 import { filterContributors } from "./directory-filter";
-import { fetchEntityWorks, fetchResearcherWorks, type WorkRow } from "./participation";
 import {
-  affiliationsOf, entityPublicationRows, entityWorks, peopleAt, researcherWorks, taxonomyOf,
-  type AffiliationRow, type PublishedWork, type WorkAuthorRow,
+  fetchComments, fetchEntityWorks, fetchInterestCounts, fetchResearcherWorks, fetchWorkRebuttals,
+  type CommentRow, type RebuttalRow, type SubjectKind, type WorkRow,
+} from "./participation";
+import {
+  affiliationsOf, commentsOf, entityPublicationRows, entityWorks, interestCountsOf, peopleAt, researcherWorks,
+  responsesOf, taxonomyOf,
+  type AffiliationRow, type InterestRow, type PublishedComment, type PublishedResponse, type PublishedWork, type WorkAuthorRow,
 } from "./profile-data";
+import { supabase } from "./supabase";
 import {
-  fetchAffiliationsForResearcher, fetchContributorCounts, fetchEntityPublications, fetchFacets, fetchPeopleAtEntity,
-  fetchTaxonomyFor, searchContributors, toEntityPublications,
-  type Contributor, type ContributorCounts, type ContributorFilters, type ContributorKind, type EntityPublication, type Facets,
+  fetchAffiliationsForResearcher, fetchContributorCounts, fetchEntityPublications, fetchFacets, fetchLookups,
+  fetchPeopleAtEntity, fetchTaxonomyFor, searchContributors, toEntityPublications,
+  type Contributor, type ContributorCounts, type ContributorFilters, type ContributorKind, type EntityPublication,
+  type Facets, type Lookup,
 } from "./taxonomy";
 
 const BASE = (import.meta.env.VITE_PUBLISHED_DATA_URL as string | undefined)
@@ -49,16 +55,19 @@ function loadPublished(): Promise<Published> {
 }
 
 // shortcut: falls back to the database when the files cannot be loaded; remove the fallback when visitors lose database access.
-async function publishedOr<T>(fromFiles: (p: Published) => T, fromDatabase: () => Promise<T>): Promise<T> {
-  let published: Published;
+async function orDatabase<F, T>(load: () => Promise<F>, fromFiles: (files: F) => T, fromDatabase: () => Promise<T>): Promise<T> {
+  let files: F;
   try {
-    published = await loadPublished();
+    files = await load();
   } catch (e) {
     console.warn("[published] files unavailable, reading the database instead:", (e as Error).message);
     return fromDatabase();
   }
-  return fromFiles(published);
+  return fromFiles(files);
 }
+
+const publishedOr = <T>(fromFiles: (p: Published) => T, fromDatabase: () => Promise<T>) =>
+  orDatabase(loadPublished, fromFiles, fromDatabase);
 
 /** One row of entities.json or researchers.json, with the database's column names. */
 export type PublishedRecord = Record<string, any> & { id: string; slug: string; name: string };
@@ -108,11 +117,67 @@ export function publicCounts(): Promise<ContributorCounts> {
   }, fetchContributorCounts);
 }
 
-/** What a profile page adds to the directory's files: affiliations, and the papers visitors may see. */
+/** What members added: interest counts, the comments visitors may read, verified responses to papers. */
+interface Participation {
+  interest: InterestRow[];
+  comments: PublishedComment[];
+  responses: PublishedResponse[];
+}
+
+let loadingParticipation: Promise<Participation> | null = null;
+
+function loadParticipation(): Promise<Participation> {
+  loadingParticipation ??= (async () => {
+    const [interest, comments, responses] = await Promise.all([
+      get("interest.json"), get("comments.json"), get("responses.json"),
+    ]);
+    return { interest, comments, responses };
+  })().catch((e) => {
+    loadingParticipation = null;
+    throw e;
+  });
+  return loadingParticipation;
+}
+
+/**
+ * A visitor reads the published copy, which can be some minutes behind. A
+ * signed-in member reads the database, so their own vote, comment or pending
+ * response shows at once.
+ */
+async function participationOr<T>(fromFiles: (p: Participation) => T, fromDatabase: () => Promise<T>): Promise<T> {
+  if ((await supabase.auth.getSession()).data.session) return fromDatabase();
+  let participation: Participation;
+  try {
+    participation = await loadParticipation();
+  } catch (e) {
+    // shortcut: falls back to the database when the files cannot be loaded; remove when visitors lose database access.
+    console.warn("[published] interest and comments unavailable, reading the database instead:", (e as Error).message);
+    return fromDatabase();
+  }
+  return fromFiles(participation);
+}
+
+/** How many people marked each of these as of interest. */
+export function publicInterestCounts(kind: SubjectKind, ids: string[]): Promise<Record<string, number>> {
+  return participationOr((p) => interestCountsOf(kind, ids, p.interest), () => fetchInterestCounts(kind, ids));
+}
+
+/** The comments on one profile or paper, newest first. */
+export function publicComments(kind: SubjectKind, id: string): Promise<CommentRow[]> {
+  return participationOr((p) => commentsOf(kind, id, p.comments), () => fetchComments(kind, id));
+}
+
+/** The responses to one paper. A visitor sees the verified ones. */
+export function publicWorkRebuttals(workId: string): Promise<RebuttalRow[]> {
+  return participationOr((p) => responsesOf(workId, p.responses), () => fetchWorkRebuttals(workId));
+}
+
+/** What a profile page adds to the directory's files: affiliations, the papers visitors may see, and the responses to them. */
 interface Profiles extends Published {
   affiliations: AffiliationRow[];
   works: PublishedWork[];
   authors: WorkAuthorRow[];
+  responses: PublishedResponse[];
 }
 
 let loadingProfiles: Promise<Profiles> | null = null;
@@ -120,10 +185,10 @@ let loadingProfiles: Promise<Profiles> | null = null;
 /** Fetched on the first profile page of a visit. */
 function loadProfiles(): Promise<Profiles> {
   loadingProfiles ??= (async () => {
-    const [published, affiliations, works, authors] = await Promise.all([
-      loadPublished(), get("affiliations.json"), get("works.json"), get("work_authors.json"),
+    const [published, affiliations, works, authors, { responses }] = await Promise.all([
+      loadPublished(), get("affiliations.json"), get("works.json"), get("work_authors.json"), loadParticipation(),
     ]);
-    return { ...published, affiliations, works, authors };
+    return { ...published, affiliations, works, authors, responses };
   })().catch((e) => {
     loadingProfiles = null;
     throw e;
@@ -176,13 +241,45 @@ export function publicEntityPublications(entityId: string): Promise<EntityPublic
 /** A researcher's papers. */
 export function publicResearcherWorks(researcherId: string): Promise<WorkRow[]> {
   return profileOr("researcher", researcherId,
-    (p) => researcherWorks(researcherId, p.works, p.authors),
+    (p) => researcherWorks(researcherId, p.works, p.authors, p.responses),
     () => fetchResearcherWorks(researcherId));
 }
 
 /** The papers of everyone affiliated with an institution. */
 export function publicEntityWorks(entityId: string): Promise<WorkRow[]> {
   return profileOr("organization", entityId,
-    (p) => entityWorks(entityId, p.works, p.authors, p.affiliations, p.contributors),
+    (p) => entityWorks(entityId, p.works, p.authors, p.affiliations, p.contributors, p.responses),
     () => fetchEntityWorks(entityId));
+}
+
+/**
+ * The submit form's three lists: contributor types, research categories,
+ * activities. The form's autocompletes are for signed-in members only and
+ * still ask the database.
+ */
+export function publicLookups(): Promise<{ contributorTypes: Lookup[]; categories: Lookup[]; activities: Lookup[] }> {
+  return orDatabase(() => get("vocabulary.json"), (vocabulary) => vocabulary, fetchLookups);
+}
+
+export interface PublicActivity {
+  kind: string;
+  ref_id: string;
+  actor_name: string | null;
+  title: string | null;
+  subtype: string | null;
+  occurred_at: string;
+  target_id: string | null;
+}
+
+/** The newest few contributions, for the home page: approved submissions and visible comments. */
+export function publicActivity(): Promise<PublicActivity[]> {
+  return orDatabase(() => get("activity.json") as Promise<PublicActivity[]>, (rows) => rows, async () => {
+    const { data, error } = await supabase
+      .from("activity_public")
+      .select("kind, ref_id, actor_name, title, subtype, occurred_at, target_id")
+      .order("occurred_at", { ascending: false })
+      .limit(6);
+    if (error) throw error;
+    return (data ?? []) as PublicActivity[];
+  });
 }

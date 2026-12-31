@@ -1,5 +1,5 @@
 /** npm run test:publication. The checks a snapshot of the public map must pass before it is published. */
-import { countsOf, filesOf, forPublication, isPrivilegedKey, placeIdsBySlug, privateFields, problemsIn, type Snapshot } from "./publication";
+import { countsOf, filesOf, forPublication, isPrivilegedKey, onlyShownSubjects, placeIdsBySlug, privateFields, problemsIn, type Snapshot } from "./publication";
 
 let pass = 0;
 const failures: string[] = [];
@@ -21,6 +21,15 @@ const good = (): Snapshot => ({
   affiliations: [{ id: "a1", researcher_id: "2", entity_id: "1", role: "Professor", started_on: null, ended_on: null, is_primary: true }],
   works: [{ id: "w1", title: "A paper", url: null, review_status: "unknown", abstract: null, venue: null, published_on: "2020-01-01" }],
   work_authors: [{ work_id: "w1", researcher_id: "2", author_order: 1 }],
+  vocabulary: {
+    contributorTypes: [{ id: "university", label: "University", description: null }],
+    categories: [{ id: "cryptography", label: "Cryptography", description: "Codes" }],
+    activities: [{ id: "research", label: "Research", description: null, color: "#fff" }],
+  },
+  activity: [{ kind: "comment", ref_id: "c1", actor_name: "Member", title: null, subtype: "researcher", occurred_at: "2026-12-01T00:00:00Z", target_id: "2" }],
+  interest: [{ subject_type: "entity", subject_id: "1", interest_count: 3 }, { subject_type: "work", subject_id: "w1", interest_count: 1 }],
+  comments: [{ id: "c1", subject_type: "researcher", subject_id: "2", body: "Useful", relationship: "none", relationship_detail: null, created_at: "2026-12-01T00:00:00Z", author_name: "Member", author_is_pseudonymous: false }],
+  responses: [{ id: "r1", work_id: "w1", response_title: "A reply", response_url: "https://a.example/r", response_venue: null, response_kind: "reply", published_on: null, status: "verified", on_map_work_id: null, created_at: "2026-12-02T00:00:00Z" }],
   facets: {
     places: [{ slug: "north-america", label: "North America", count: 2 }, { slug: "kenya", label: "Kenya", count: 1 }],
     types: [{ slug: "university", label: "University", count: 1 }],
@@ -80,10 +89,24 @@ check("a paper without a title is refused", problems((s) => { s.works[0].title =
 check("an author of a paper that is not published is refused", problems((s) => { s.work_authors.push({ work_id: "held-back", researcher_id: "2", author_order: 1 }); }), ["authors of papers: 1 point at a paper or researcher that is not published"]);
 check("an author who is not in the directory is refused", problems((s) => { s.work_authors[0].researcher_id = "9"; }).length, 1);
 
+check("no interest, comments or responses at all is fine", problems((s) => { s.interest = []; s.comments = []; s.responses = []; }), []);
+check("a comment column the pages do not use is refused", problems((s) => { s.comments[0].author_id = "u1"; }), ["comments: unexpected field author_id"]);
+check("a response that is not verified is refused", problems((s) => { s.responses[0].status = "pending"; }), ["responses to papers: 1 not verified"]);
+check("a comment on something the pages do not show is refused", problems((s) => { s.comments[0].subject_id = "9"; }), ["comments: 1 about something the pages do not show"]);
+check("an institution's number is not taken for a researcher's", problems((s) => { s.interest[0].subject_type = "researcher"; s.interest[0].subject_id = "3"; }).length, 1);
+check("a missing list of comments is refused", problems((s) => { delete (s as any).comments; }), ["the list of comments is missing"]);
+const trimmed = onlyShownSubjects({ ...good(), interest: [...good().interest, { subject_type: "work", subject_id: "held-back", interest_count: 2 }], comments: [...good().comments, { ...good().comments[0], id: "c2", subject_type: "work", subject_id: "held-back" }], responses: [...good().responses, { ...good().responses[0], id: "r2", work_id: "held-back" }] });
+check("what is attached to a held-back paper is left out before the checks", [trimmed.interest.length, trimmed.comments.length, trimmed.responses.length, problemsIn(trimmed)], [2, 1, 1, []]);
+
+check("an empty list on the submit form is refused", problems((s) => { s.vocabulary.categories = []; }), ["the submit form's list of categories is empty"]);
+check("a vocabulary entry without a label is refused", problems((s) => { s.vocabulary.activities[0].label = ""; }), ["the submit form's activities: an entry is missing its id or label"]);
+check("no recent contributions is fine", problems((s) => { s.activity = []; }), []);
+check("a member's id in the recent contributions is refused", problems((s) => { s.activity[0].actor_id = "u1"; }), ["recent contributions: unexpected field actor_id"]);
+
 check("counts by kind", countsOf(good().contributors), { organizations: 1, researchers: 2, total: 3 });
 const files = filesOf(good(), "2026-12-31T00:00:00.000Z");
 const manifest = JSON.parse(files["manifest.json"]);
-check("nine files", Object.keys(files).sort(), ["affiliations.json", "contributors.json", "entities.json", "facets.json", "manifest.json", "places.json", "researchers.json", "work_authors.json", "works.json"]);
+check("fourteen files", Object.keys(files).sort(), ["activity.json", "affiliations.json", "comments.json", "contributors.json", "entities.json", "facets.json", "interest.json", "manifest.json", "places.json", "researchers.json", "responses.json", "vocabulary.json", "work_authors.json", "works.json"]);
 check("the manifest lists the other two with their size", [manifest.files["contributors.json"].bytes, manifest.files["facets.json"].bytes], [Buffer.byteLength(files["contributors.json"]), Buffer.byteLength(files["facets.json"])]);
 check("the manifest carries the counts and the time", [manifest.counts.total, manifest.generated_at, manifest.format], [3, "2026-12-31T00:00:00.000Z", 1]);
 check("the same snapshot gives the same checksum", filesOf(good(), "x")["manifest.json"], filesOf(good(), "x")["manifest.json"]);

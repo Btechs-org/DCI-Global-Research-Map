@@ -50,7 +50,40 @@ export const AFFILIATION_FIELDS = ["id", "researcher_id", "entity_id", "role", "
 export const WORK_FIELDS = ["id", "title", "url", "review_status", "abstract", "venue", "published_on"];
 export const WORK_AUTHOR_FIELDS = ["work_id", "researcher_id", "author_order"];
 
+/**
+ * What members add to the pages: how many marked something as of interest,
+ * the comments visitors may read, and the verified responses to papers.
+ * Any of the three may be empty.
+ */
+export interface PublishedInterest { subject_type: string; subject_id: string; [field: string]: unknown }
+export interface PublishedComment { id: string; subject_type: string; subject_id: string; [field: string]: unknown }
+export interface PublishedResponse { id: string; work_id: string; status: string; [field: string]: unknown }
+
+export const INTEREST_FIELDS = ["subject_type", "subject_id", "interest_count"];
+export const COMMENT_FIELDS = [
+  "id", "subject_type", "subject_id", "body", "relationship", "relationship_detail", "created_at",
+  "author_name", "author_is_pseudonymous",
+];
+export const RESPONSE_FIELDS = [
+  "id", "work_id", "response_title", "response_url", "response_venue", "response_kind", "published_on",
+  "status", "on_map_work_id", "created_at",
+];
+
 export interface PlaceRow { id: string; parent_id: string | null; kind: string; slug: string }
+
+/** The three fixed lists the submit form chooses from. */
+export interface PublishedVocabularyEntry { id: string; label: string; [field: string]: unknown }
+export interface PublishedVocabulary {
+  contributorTypes: PublishedVocabularyEntry[];
+  categories: PublishedVocabularyEntry[];
+  activities: PublishedVocabularyEntry[];
+}
+
+export const VOCABULARY_FIELDS = ["id", "label", "description", "color"];
+/** The home page's "recent contributions". The view also holds the member's id, which is not asked for. */
+export const ACTIVITY_FIELDS = ["kind", "ref_id", "actor_name", "title", "subtype", "occurred_at", "target_id"];
+export const ACTIVITY_SHOWN = 6;
+
 export interface PlaceRegionRow { region_id: string; place_id: string }
 
 export interface Snapshot {
@@ -66,6 +99,36 @@ export interface Snapshot {
   /** In title order, which the profile pages rely on. */
   works: PublishedWork[];
   work_authors: PublishedWorkAuthor[];
+  interest: PublishedInterest[];
+  /** Newest first, which the pages rely on. */
+  comments: PublishedComment[];
+  responses: PublishedResponse[];
+  vocabulary: PublishedVocabulary;
+  /** The newest few contributions, for the home page. May be empty. */
+  activity: Record<string, unknown>[];
+}
+
+/** Everything a page can show interest in or comments on, as `kind:id`. A profile is an `entity` or a `researcher`, a paper a `work`. */
+export function subjectsShown(snapshot: Pick<Snapshot, "contributors" | "works">): Set<string> {
+  return new Set([
+    ...snapshot.contributors.map((c) => `${c.kind === "organization" ? "entity" : "researcher"}:${c.id}`),
+    ...(snapshot.works ?? []).map((w) => `work:${w.id}`),
+  ]);
+}
+
+/**
+ * The snapshot without interest, comments or responses attached to something
+ * the pages do not show, such as a paper held back after members reacted to it.
+ */
+export function onlyShownSubjects(snapshot: Snapshot): Snapshot {
+  const shown = subjectsShown(snapshot);
+  const about = (r: { subject_type: string; subject_id: string }) => shown.has(`${r.subject_type}:${r.subject_id}`);
+  return {
+    ...snapshot,
+    interest: snapshot.interest.filter(about),
+    comments: snapshot.comments.filter(about),
+    responses: snapshot.responses.filter((r) => shown.has(`work:${r.work_id}`)),
+  };
 }
 
 /**
@@ -206,6 +269,37 @@ export function problemsIn(snapshot: Snapshot): string[] {
   const orphaned = authors.filter((a) => !workIds.has(a.work_id) || !people.has(String(a.researcher_id))).length;
   if (orphaned) problems.push(`authors of papers: ${orphaned} point at a paper or researcher that is not published`);
 
+  // What members added: only the allowed columns, only verified responses, only about something the pages show.
+  const shown = subjectsShown(snapshot);
+  const added = [
+    ["interest counts", snapshot.interest, INTEREST_FIELDS, (r: any) => `${r.subject_type}:${r.subject_id}`],
+    ["comments", snapshot.comments, COMMENT_FIELDS, (r: any) => `${r.subject_type}:${r.subject_id}`],
+    ["responses to papers", snapshot.responses, RESPONSE_FIELDS, (r: any) => `work:${r.work_id}`],
+  ] as const;
+  for (const [label, rows, allowed, subject] of added) {
+    if (!Array.isArray(rows)) { problems.push(`the list of ${label} is missing`); continue; }
+    const extra = new Set(rows.flatMap((r) => Object.keys(r).filter((field) => !allowed.includes(field))));
+    if (extra.size) problems.push(`${label}: unexpected field ${[...extra].join(", ")}`);
+    const astray = rows.filter((r) => !shown.has(subject(r))).length;
+    if (astray) problems.push(`${label}: ${astray} about something the pages do not show`);
+  }
+  const unverified = (snapshot.responses ?? []).filter((r) => r.status !== "verified").length;
+  if (unverified) problems.push(`responses to papers: ${unverified} not verified`);
+
+  // The submit form cannot work without its lists, so an empty one is refused.
+  for (const group of ["contributorTypes", "categories", "activities"] as const) {
+    const rows = snapshot.vocabulary?.[group];
+    if (!Array.isArray(rows) || rows.length === 0) { problems.push(`the submit form's list of ${group} is empty`); continue; }
+    if (rows.some((r) => !r.id || !r.label)) problems.push(`the submit form's ${group}: an entry is missing its id or label`);
+    const extra = new Set(rows.flatMap((r) => Object.keys(r).filter((field) => !VOCABULARY_FIELDS.includes(field))));
+    if (extra.size) problems.push(`the submit form's ${group}: unexpected field ${[...extra].join(", ")}`);
+  }
+  if (!Array.isArray(snapshot.activity)) problems.push("the list of recent contributions is missing");
+  else {
+    const extra = new Set(snapshot.activity.flatMap((a) => Object.keys(a).filter((field) => !ACTIVITY_FIELDS.includes(field))));
+    if (extra.size) problems.push(`recent contributions: unexpected field ${[...extra].join(", ")}`);
+  }
+
   for (const where of privateFields(snapshot)) problems.push(`private field in the output: ${where}`);
   return problems;
 }
@@ -227,6 +321,11 @@ export function filesOf(snapshot: Snapshot, generatedAt: string): Record<string,
     "affiliations.json": JSON.stringify(snapshot.affiliations),
     "works.json": JSON.stringify(snapshot.works),
     "work_authors.json": JSON.stringify(snapshot.work_authors),
+    "interest.json": JSON.stringify(snapshot.interest),
+    "comments.json": JSON.stringify(snapshot.comments),
+    "responses.json": JSON.stringify(snapshot.responses),
+    "vocabulary.json": JSON.stringify(snapshot.vocabulary),
+    "activity.json": JSON.stringify(snapshot.activity),
   };
   const listing = Object.fromEntries(
     Object.entries(files).map(([name, text]) => [

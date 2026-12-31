@@ -28,9 +28,10 @@ import {
 import { useToast } from '@/hooks/use-toast';
 import { InterestButton } from '@/components/InterestButton';
 import {
-  fetchWorkRebuttals, submitRebuttal, searchWorks,
+  submitRebuttal, searchWorks,
   REBUTTAL_KINDS, RELATIONSHIPS, type WorkRow,
 } from '@/lib/participation';
+import { publicWorkRebuttals } from '@/lib/published';
 
 const REVIEW_LABELS: Record<string, { label: string; variant: 'default' | 'secondary' | 'outline' }> = {
   peer_reviewed: { label: 'Peer reviewed', variant: 'default' },
@@ -57,7 +58,7 @@ function RebuttalPanel({ workId, workTitle }: { workId: string; workTitle: strin
   const queryKey = ['rebuttals', workId];
   const { data: rebuttals = [], isLoading } = useQuery({
     queryKey,
-    queryFn: () => fetchWorkRebuttals(workId),
+    queryFn: () => publicWorkRebuttals(workId),
   });
 
   const { data: results = [] } = useQuery({

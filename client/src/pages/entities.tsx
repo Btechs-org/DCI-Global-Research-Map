@@ -1,6 +1,6 @@
 import { useState, useMemo, useEffect } from "react";
 import { useAuth } from "@/contexts/AuthContext";
-import { fetchInterestCounts, fetchMyVotes } from "@/lib/participation";
+import { fetchMyVotes } from "@/lib/participation";
 import { normalizePapers } from "@/lib/papers";
 import { useQuery } from "@tanstack/react-query";
 import { Header } from "@/components/Header";
@@ -15,7 +15,7 @@ import {
   type Contributor, type ContributorFilters,
 } from "@/lib/taxonomy";
 import { filtersFromSearch } from "@/lib/directory-links";
-import { publicContributors, publicFacets } from "@/lib/published";
+import { publicContributors, publicFacets, publicInterestCounts } from "@/lib/published";
 
 const PER_PAGE = 12;
 
@@ -97,7 +97,7 @@ export default function Entities() {
 
   const { data: interestCounts = {} } = useQuery({
     queryKey: ["entity-interest", visibleEntityIds],
-    queryFn: () => fetchInterestCounts("entity", visibleEntityIds),
+    queryFn: () => publicInterestCounts("entity", visibleEntityIds),
     enabled: visibleEntityIds.length > 0,
   });
 
