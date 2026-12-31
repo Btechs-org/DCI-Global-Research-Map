@@ -28,6 +28,14 @@ export interface PublishedFacets {
 
 export interface Snapshot { contributors: PublishedContributor[]; facets: PublishedFacets }
 
+/** Fields the database returns to visitors that only the admin screens use. They stay out of the files. */
+const INTERNAL_FIELDS = ["needs_review"];
+
+/** The list as it is published: the database's rows without the internal fields. */
+export function forPublication(rows: PublishedContributor[]): PublishedContributor[] {
+  return rows.map((row) => Object.fromEntries(Object.entries(row).filter(([field]) => !INTERNAL_FIELDS.includes(field))) as PublishedContributor);
+}
+
 /** Field names that must never appear in a published file, whatever the database returns. */
 const PRIVATE_FIELD = /email|phone|password|token|secret|submitter|ip_address|review_note|recommended_by|reviewed_by/i;
 

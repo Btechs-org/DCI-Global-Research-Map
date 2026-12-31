@@ -1,0 +1,79 @@
+name: Publish map data
+
+# Writes the public map to plain files and serves them from GitHub Pages:
+#   https://btechs-org.github.io/DCI-Global-Research-Map/data/manifest.json
+#
+# It runs every 15 minutes and whenever someone presses "Run workflow". It reads
+# the database exactly as a visitor's browser does, with the public key, so the
+# files can only hold what a visitor can already see. `npm run publish:data`
+# refuses a stronger key and refuses to publish a snapshot that fails its checks
+# (script/lib/publication.ts).
+#
+# Nothing is deployed when the data has not changed since the last run.
+#
+# Needs: Pages set to "GitHub Actions" (Settings -> Pages), and the repository
+# variable SUPABASE_ANON_KEY holding the public key (not a secret: the same key
+# is in the website's own code).
+
+on:
+  schedule:
+    - cron: "7,22,37,52 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+env:
+  DATA_URL: https://btechs-org.github.io/DCI-Global-Research-Map/data
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Write the files, reading the database as a visitor
+        run: npm run -s publish:data -- site/data
+        env:
+          SUPABASE_URL: https://ivocskskzybhhyqhnovg.supabase.co
+          SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
+
+      - name: Has anything changed since the last publish?
+        id: diff
+        run: |
+          new=$(jq -cS .files site/data/manifest.json)
+          live=$(curl -fsS --max-time 20 "$DATA_URL/manifest.json" | jq -cS .files 2>/dev/null || true)
+          if [ -n "$live" ] && [ "$live" = "$new" ]; then
+            echo "The published files are already up to date."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - if: steps.diff.outputs.changed == 'true'
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: site
+
+      - if: steps.diff.outputs.changed == 'true'
+        id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
