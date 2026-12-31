@@ -51,8 +51,12 @@ submissions are approved.
 | Email | Resend |
 | Hosting | Vercel: the website as static files, the server as one serverless function |
 
-The browser reads public map data straight from Supabase with the public (anon) key,
-and row-level security decides what that key can see. Anything that needs more
+The directory, the research focus areas and the home page counts read published
+files, not the database. `npm run publish:data` writes them, reading only what a
+visitor can, and a workflow republishes them to GitHub Pages every 15 minutes
+(`.github/workflows/publish-data.yml`). The map and the profile pages still read
+public data straight from Supabase with the public (anon) key, where row-level
+security decides what that key can see; they are moving to published files too. Anything that needs more
 authority goes through the Express server, which holds the service-role key.
 
 ### Where things are
@@ -129,6 +133,7 @@ rolls back. There is no one-command setup for an empty database yet.
 | `npm test` | Run every test below, one after the other |
 | `npm run test:map` | Tests for the country lookup behind the hover effect |
 | `npm run test:directory` | Tests for the links from the Research Focus Areas page into the directory |
+| `npm run test:directory-filter` | Tests that the directory filters in the browser as the database does |
 | `npm run test:two-step` | Tests for when a session is asked for an authenticator code |
 | `npm run test:publication` | Tests for the checks a published snapshot must pass |
 | `npm run test:relevance` | Tests for the research relevance policy |

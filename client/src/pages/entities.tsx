@@ -12,10 +12,10 @@ import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { AlertCircle, SearchX } from "lucide-react";
 import {
-  searchContributors, fetchFacets,
   type Contributor, type ContributorFilters,
 } from "@/lib/taxonomy";
 import { filtersFromSearch } from "@/lib/directory-links";
+import { publicContributors, publicFacets } from "@/lib/published";
 
 const PER_PAGE = 12;
 
@@ -68,16 +68,16 @@ export default function Entities() {
 
   const { user } = useAuth();
 
-  const { data: facets } = useQuery({ queryKey: ["facets"], queryFn: fetchFacets });
+  const { data: facets } = useQuery({ queryKey: ["facets"], queryFn: publicFacets });
 
   const { data: results = [], isLoading, error } = useQuery({
     queryKey: ["contributors", debounced],
-    queryFn: () => searchContributors(debounced),
+    queryFn: () => publicContributors(debounced),
   });
 
   const { data: allResults = [] } = useQuery({
     queryKey: ["contributors", {}],
-    queryFn: () => searchContributors({}),
+    queryFn: () => publicContributors({}),
   });
 
   const counts = useMemo(() => ({

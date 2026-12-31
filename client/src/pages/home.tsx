@@ -4,7 +4,7 @@ import { Activity, Building2, Users, Microscope, ArrowRight, Map, Database as Db
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { useQuery } from "@tanstack/react-query";
-import { fetchContributorCounts } from "@/lib/taxonomy";
+import { publicCounts } from "@/lib/published";
 import { supabase } from "@/lib/supabase";
 
 interface PublicActivity {
@@ -104,7 +104,7 @@ export default function Home() {
   // published rather than a number someone has to remember to edit.
   const { data: counts, isLoading: countsLoading } = useQuery({
     queryKey: ["contributor-counts"],
-    queryFn: fetchContributorCounts,
+    queryFn: publicCounts,
   });
 
   return (

@@ -13,7 +13,10 @@
 import { mkdir, rename, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { config } from "dotenv";
-import { countsOf, filesOf, forPublication, isPrivilegedKey, problemsIn, type PublishedContributor, type Snapshot } from "./lib/publication";
+import {
+  countsOf, filesOf, forPublication, isPrivilegedKey, placeIdsBySlug, problemsIn,
+  type PlaceRegionRow, type PlaceRow, type PublishedContributor, type PublishedFacets, type Snapshot,
+} from "./lib/publication";
 
 config({ path: resolve(process.cwd(), ".env.local"), quiet: true });
 
@@ -40,13 +43,28 @@ async function rpc<T>(name: string, args: Record<string, unknown> = {}): Promise
   return (await response.json()) as T;
 }
 
+/** Every row of one public table, read the way the website reads it. */
+async function table<T>(name: string, columns: string): Promise<T[]> {
+  const response = await fetch(`${url}/rest/v1/${name}?select=${columns}`, {
+    headers: { apikey: key, Authorization: `Bearer ${key}` },
+  }).catch((e: Error) => stop(`Could not reach the database at ${new URL(url).host}: ${e.message}. Nothing was published.`));
+  if (!response.ok) stop(`${name} answered ${response.status}: ${(await response.text()).slice(0, 200)}`);
+  return (await response.json()) as T[];
+}
+
+const facets = await rpc<PublishedFacets>("contributor_facets");
 const snapshot: Snapshot = {
   // The same call the directory makes with no filter chosen.
   contributors: forPublication(await rpc<PublishedContributor[]>("search_contributors", {
     p_search: null, p_kind: null, p_place: null, p_type: null,
     p_categories: null, p_activities: null, p_topics: null,
   })),
-  facets: await rpc("contributor_facets"),
+  facets,
+  places: placeIdsBySlug(
+    await table<PlaceRow>("places", "id,parent_id,kind,slug"),
+    await table<PlaceRegionRow>("place_regions", "region_id,place_id"),
+    (facets.places ?? []).map((p) => p.slug),
+  ),
 };
 
 const problems = problemsIn(snapshot);
