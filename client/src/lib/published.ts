@@ -53,6 +53,34 @@ async function publishedOr<T>(fromFiles: (p: Published) => T, fromDatabase: () =
   return fromFiles(published);
 }
 
+/** One row of entities.json or researchers.json, with the database's column names. */
+export type PublishedRecord = Record<string, any> & { id: string; slug: string; name: string };
+
+let loadingRecords: Promise<{ entities: PublishedRecord[]; researchers: PublishedRecord[] }> | null = null;
+
+/**
+ * Institutions and researchers for the map and the profile pages, or null when
+ * the files cannot be loaded and the caller should read the database.
+ */
+export async function publishedRecords(): Promise<{ entities: PublishedRecord[]; researchers: PublishedRecord[] } | null> {
+  loadingRecords ??= (async () => {
+    const get = async (name: string) => {
+      const response = await fetch(`${BASE}/${name}`, { cache: "no-cache" });
+      if (!response.ok) throw new Error(`${name} answered ${response.status}`);
+      return response.json();
+    };
+    const [entities, researchers] = await Promise.all([get("entities.json"), get("researchers.json")]);
+    return { entities, researchers };
+  })();
+  try {
+    return await loadingRecords;
+  } catch (e) {
+    loadingRecords = null;
+    console.warn("[published] map files unavailable, reading the database instead:", (e as Error).message);
+    return null;
+  }
+}
+
 /** The directory, filtered. Same entries in the same order as the database would give. */
 export function publicContributors(f: ContributorFilters = {}): Promise<Contributor[]> {
   return publishedOr((p) => filterContributors(p.contributors, p.places, f), () => searchContributors(f));

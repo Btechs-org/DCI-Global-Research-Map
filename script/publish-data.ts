@@ -14,8 +14,8 @@ import { mkdir, rename, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { config } from "dotenv";
 import {
-  countsOf, filesOf, forPublication, isPrivilegedKey, placeIdsBySlug, problemsIn,
-  type PlaceRegionRow, type PlaceRow, type PublishedContributor, type PublishedFacets, type Snapshot,
+  countsOf, ENTITY_FIELDS, filesOf, forPublication, isPrivilegedKey, placeIdsBySlug, problemsIn, RESEARCHER_FIELDS,
+  type PlaceRegionRow, type PlaceRow, type PublishedContributor, type PublishedFacets, type PublishedRecord, type Snapshot,
 } from "./lib/publication";
 
 config({ path: resolve(process.cwd(), ".env.local"), quiet: true });
@@ -44,8 +44,8 @@ async function rpc<T>(name: string, args: Record<string, unknown> = {}): Promise
 }
 
 /** Every row of one public table, read the way the website reads it. */
-async function table<T>(name: string, columns: string): Promise<T[]> {
-  const response = await fetch(`${url}/rest/v1/${name}?select=${columns}`, {
+async function table<T>(name: string, columns: string, order = ""): Promise<T[]> {
+  const response = await fetch(`${url}/rest/v1/${name}?select=${columns}${order ? `&order=${order}` : ""}`, {
     headers: { apikey: key, Authorization: `Bearer ${key}` },
   }).catch((e: Error) => stop(`Could not reach the database at ${new URL(url).host}: ${e.message}. Nothing was published.`));
   if (!response.ok) stop(`${name} answered ${response.status}: ${(await response.text()).slice(0, 200)}`);
@@ -65,6 +65,9 @@ const snapshot: Snapshot = {
     await table<PlaceRegionRow>("place_regions", "region_id,place_id"),
     (facets.places ?? []).map((p) => p.slug),
   ),
+  // Only the columns the pages use, in the order the pages show them.
+  entities: await table<PublishedRecord>("entities", ENTITY_FIELDS.join(","), "name"),
+  researchers: await table<PublishedRecord>("researchers", RESEARCHER_FIELDS.join(","), "name"),
 };
 
 const problems = problemsIn(snapshot);
