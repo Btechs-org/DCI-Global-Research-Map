@@ -4,16 +4,12 @@ import { rm, readFile } from "fs/promises";
 import { existsSync } from "fs";
 import { join } from "path";
 
-// Server deps bundled to cut file opens at cold start. better-sqlite3 and
-// drizzle-orm/better-sqlite3 stay out: they use path/fs, which breaks on
-// Vercel.
+// Server deps bundled to cut file opens at cold start.
 const allowlist = [
-  "drizzle-zod", // Only drizzle-zod, NOT drizzle-orm (which includes better-sqlite3)
   "express",
   "nanoid",
   "pg",
   "ws",
-  "zod",
   "@supabase/supabase-js",
 ];
 
@@ -103,11 +99,6 @@ async function buildAll() {
       "zlib",
       "querystring",
       // Exclude packages that use path/fs (not needed for Vercel API)
-      "better-sqlite3",
-      "drizzle-orm/better-sqlite3",
-      "drizzle-orm",
-      "drizzle-orm/sqlite-core",
-      "drizzle-zod",
       // Exclude server files that use path/fs
       "../server/db",
       "../server/vite",
@@ -128,16 +119,6 @@ async function buildAll() {
   } catch (error: any) {
     if (error.code !== "ENOENT") {
       console.warn("Could not copy public/data folder:", error.message);
-    }
-  }
-  
-  console.log("copying database folder...");
-  try {
-    await cp("database", "dist/database", { recursive: true });
-    console.log("database folder copied successfully");
-  } catch (error: any) {
-    if (error.code !== "ENOENT") {
-      console.warn("Could not copy database folder:", error.message);
     }
   }
 }
