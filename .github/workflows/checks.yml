@@ -1,0 +1,55 @@
+name: Checks
+
+# Runs on every pull request and on every push to main: a clean install, the
+# type check, a full build and the test suite. It is the same sequence as
+# `npm ci && npm run check && npm run build && npm test` on your own machine.
+#
+# It uses no secrets, so it is safe to run on pull requests from forks. The
+# three build values below are public or placeholders: the build only needs
+# them to be present, and no step talks to the database.
+#
+# To make it a gate: Settings -> Rules -> Rulesets -> require the status check
+# named "checks" before merging into main.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # Actions are pinned to a commit, with the version it matches alongside.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install exactly what the lock file lists
+        run: npm ci
+
+      - name: Type check
+        run: npm run check
+
+      - name: Build the website and the server
+        run: npm run build
+        env:
+          VITE_SUPABASE_URL: https://ivocskskzybhhyqhnovg.supabase.co
+          VITE_SUPABASE_ANON_KEY: placeholder-anon-key
+          VITE_TURNSTILE_SITE_KEY: 1x00000000000000000000AA
+
+      - name: Tests
+        run: npm test
