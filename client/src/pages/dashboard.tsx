@@ -10,6 +10,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { Header } from '@/components/Header';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { TwoStepCard } from '@/components/TwoStep';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Input } from '@/components/ui/input';
@@ -452,6 +453,8 @@ export default function Dashboard() {
             )}
           </CardContent>
         </Card>
+
+        <TwoStepCard />
 
         <Card className="bg-card/50 border-border/50">
           <CardHeader>
