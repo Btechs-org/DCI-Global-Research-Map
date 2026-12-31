@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabase';
+import { publishedRecords } from "./published";
 import { normalizePapers, type Paper } from '@/lib/papers';
 
 export interface Entity {
@@ -40,6 +41,9 @@ export type DisplayItem = Entity | (Researcher & { type: 'Researcher' });
 
 /** Fetch entities from Supabase, falling back to static JSON. */
 export async function fetchEntities(): Promise<Entity[]> {
+  const published = await publishedRecords();
+  if (published) return published.entities.map(mapEntity);
+
   try {
     console.log('[Data] Fetching entities from Supabase...');
 
@@ -176,6 +180,9 @@ export function getResearcherCoordinates(
 }
 
 export async function fetchResearchers(): Promise<Researcher[]> {
+  const published = await publishedRecords();
+  if (published) return published.researchers.map(mapResearcher);
+
   try {
     console.log('[Data] 🔍 Fetching researchers from Supabase...');
 
@@ -305,6 +312,11 @@ function mapResearcher(r: any): Researcher {
 }
 
 export async function fetchEntityBySlug(slug: string): Promise<Entity | null> {
+  // shortcut: an entry missing from the files is looked up in the database, since it may be newer than the last publish; drop that with visitor database access.
+  const published = await publishedRecords();
+  const found = published?.entities.find((e) => e.slug === slug) ?? published?.entities.find((e) => String(e.id) === slug);
+  if (found) return mapEntity(found);
+
   const { data, error } = await supabase
     .from('entities').select('*').eq('slug', slug).maybeSingle();
   if (error) throw error;
@@ -318,6 +330,10 @@ export async function fetchEntityBySlug(slug: string): Promise<Entity | null> {
 }
 
 export async function fetchResearcherBySlug(slug: string): Promise<Researcher | null> {
+  const published = await publishedRecords();
+  const found = published?.researchers.find((r) => r.slug === slug) ?? published?.researchers.find((r) => String(r.id) === slug);
+  if (found) return mapResearcher(found);
+
   const { data, error } = await supabase
     .from('researchers').select('*').eq('slug', slug).maybeSingle();
   if (error) throw error;
@@ -330,6 +346,9 @@ export async function fetchResearcherBySlug(slug: string): Promise<Researcher | 
 
 /** Researchers affiliated with a given entity — the reverse of the link. */
 export async function fetchResearchersForEntity(entityId: string): Promise<Researcher[]> {
+  const published = await publishedRecords();
+  if (published) return published.researchers.filter((r) => r.entity_id === entityId).map(mapResearcher);
+
   const { data, error } = await supabase
     .from('researchers').select('*').eq('entity_id', entityId).order('name');
   if (error) throw error;
@@ -338,6 +357,10 @@ export async function fetchResearchersForEntity(entityId: string): Promise<Resea
 
 /** The institution a researcher belongs to, if the link resolves. */
 export async function fetchEntityById(entityId: string): Promise<Entity | null> {
+  const published = await publishedRecords();
+  const found = published?.entities.find((e) => String(e.id) === entityId);
+  if (found) return mapEntity(found);
+
   const { data, error } = await supabase
     .from('entities').select('*').eq('id', entityId).maybeSingle();
   if (error) throw error;

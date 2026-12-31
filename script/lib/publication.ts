@@ -28,6 +28,19 @@ export interface PublishedFacets {
   topics: PublishedFacet[];
 }
 
+/** One institution or researcher as the map and the profile pages need it. */
+export interface PublishedRecord { id: string; slug: string; name: string; [field: string]: unknown }
+
+/** The columns the public pages use. Nothing else in these tables is asked for or published. */
+export const ENTITY_FIELDS = [
+  "id", "slug", "name", "category", "type", "country", "headquarters", "latitude", "longitude",
+  "description", "tags", "source_links", "founded", "employees", "risk_level", "logo",
+];
+export const RESEARCHER_FIELDS = [
+  "id", "slug", "name", "current_affiliation", "role", "research_focus", "notable_papers",
+  "source_links", "country", "city", "entity_id",
+];
+
 export interface PlaceRow { id: string; parent_id: string | null; kind: string; slug: string }
 export interface PlaceRegionRow { region_id: string; place_id: string }
 
@@ -36,6 +49,10 @@ export interface Snapshot {
   facets: PublishedFacets;
   /** For each place in the place filter, the ids of the places it covers. */
   places: Record<string, string[]>;
+  /** Institutions, for the map and their profile pages. */
+  entities: PublishedRecord[];
+  /** Researchers, for the map and their profile pages. */
+  researchers: PublishedRecord[];
 }
 
 /**
@@ -129,6 +146,27 @@ export function problemsIn(snapshot: Snapshot): string[] {
     if (!Array.isArray(facets?.[group])) problems.push(`the ${group} filter is missing`);
   }
 
+  // The map and the directory must show the same institutions and researchers.
+  const records = [
+    ["institutions", "organization", snapshot.entities, ENTITY_FIELDS],
+    ["researchers", "researcher", snapshot.researchers, RESEARCHER_FIELDS],
+  ] as const;
+  for (const [label, kind, rows, allowed] of records) {
+    if (!Array.isArray(rows) || rows.length === 0) { problems.push(`the list of ${label} for the map is empty`); continue; }
+    const ids = new Set(rows.map((r) => String(r.id)));
+    if (ids.size !== rows.length) problems.push(`${label} for the map: an entry is listed twice`);
+    for (const r of rows) {
+      if (!r.id || !r.slug || !r.name) problems.push(`${label} for the map: an entry is missing its id, slug or name`);
+      const extra = Object.keys(r).filter((field) => !allowed.includes(field));
+      if (extra.length) problems.push(`${label} for the map: unexpected field ${extra.join(", ")}`);
+    }
+    const listed = contributors.filter((c) => c.kind === kind).map((c) => String(c.id));
+    const missing = listed.filter((id) => !ids.has(id)).length;
+    if (missing || listed.length !== ids.size) {
+      problems.push(`${label}: the directory lists ${listed.length}, the map has ${ids.size}, and ${missing} of the directory's are not on the map`);
+    }
+  }
+
   for (const where of privateFields(snapshot)) problems.push(`private field in the output: ${where}`);
   return problems;
 }
@@ -145,6 +183,8 @@ export function filesOf(snapshot: Snapshot, generatedAt: string): Record<string,
     "contributors.json": JSON.stringify(snapshot.contributors),
     "facets.json": JSON.stringify(snapshot.facets),
     "places.json": JSON.stringify(snapshot.places),
+    "entities.json": JSON.stringify(snapshot.entities),
+    "researchers.json": JSON.stringify(snapshot.researchers),
   };
   const listing = Object.fromEntries(
     Object.entries(files).map(([name, text]) => [

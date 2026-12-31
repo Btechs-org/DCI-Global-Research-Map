@@ -16,6 +16,8 @@ const good = (): Snapshot => ({
     { id: "1", kind: "researcher", slug: "same-number", name: "Same Number", category_ids: null, topic_slugs: null, activity_ids: null, place_id: "usa" },
   ],
   places: { "north-america": ["boston", "north-america", "usa"], kenya: ["kenya"] },
+  entities: [{ id: "1", slug: "mit", name: "MIT", latitude: 42.36, longitude: -71.09 }],
+  researchers: [{ id: "2", slug: "a-person", name: "A Person", entity_id: "1" }, { id: "1", slug: "same-number", name: "Same Number", entity_id: null }],
   facets: {
     places: [{ slug: "north-america", label: "North America", count: 2 }, { slug: "kenya", label: "Kenya", count: 1 }],
     types: [{ slug: "university", label: "University", count: 1 }],
@@ -58,10 +60,16 @@ check("ordinary fields are not flagged", privateFields({ name: "x", description:
 
 check("the admin-only review flag is left out", forPublication([{ id: "1", kind: "organization", slug: "a", name: "A", needs_review: true, city: "Boston" }]), [{ id: "1", kind: "organization", slug: "a", name: "A", city: "Boston" }]);
 
+check("an institution in the directory but not on the map is refused", problems((s) => { s.entities = [{ id: "9", slug: "other", name: "Other" }]; }), ["institutions: the directory lists 1, the map has 1, and 1 of the directory's are not on the map"]);
+check("an extra researcher on the map is refused", problems((s) => { s.researchers.push({ id: "7", slug: "extra", name: "Extra" }); }).length, 1);
+check("an empty map list is refused", problems((s) => { s.entities = []; }), ["the list of institutions for the map is empty"]);
+check("a column the pages do not use is refused", problems((s) => { s.researchers[0].needs_review = true; }), ["researchers for the map: unexpected field needs_review"]);
+check("a map entry without a slug is refused", problems((s) => { s.entities[0].slug = ""; }), ["institutions for the map: an entry is missing its id, slug or name"]);
+
 check("counts by kind", countsOf(good().contributors), { organizations: 1, researchers: 2, total: 3 });
 const files = filesOf(good(), "2026-12-31T00:00:00.000Z");
 const manifest = JSON.parse(files["manifest.json"]);
-check("four files", Object.keys(files).sort(), ["contributors.json", "facets.json", "manifest.json", "places.json"]);
+check("six files", Object.keys(files).sort(), ["contributors.json", "entities.json", "facets.json", "manifest.json", "places.json", "researchers.json"]);
 check("the manifest lists the other two with their size", [manifest.files["contributors.json"].bytes, manifest.files["facets.json"].bytes], [Buffer.byteLength(files["contributors.json"]), Buffer.byteLength(files["facets.json"])]);
 check("the manifest carries the counts and the time", [manifest.counts.total, manifest.generated_at, manifest.format], [3, "2026-12-31T00:00:00.000Z", 1]);
 check("the same snapshot gives the same checksum", filesOf(good(), "x")["manifest.json"], filesOf(good(), "x")["manifest.json"]);
