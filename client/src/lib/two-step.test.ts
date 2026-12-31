@@ -1,5 +1,5 @@
 /** npm run test:two-step. When a signed-in session must be asked for an authenticator code. */
-import { cleanCode, qrSrc, twoStepState } from "./two-step";
+import { cleanCode, qrSrc, twoStepGate, twoStepState } from "./two-step";
 
 let pass = 0;
 const failures: string[] = [];
@@ -15,6 +15,11 @@ check("removed while signed in: stays verified until the session renews", twoSte
 check("levels missing", twoStepState({ currentLevel: null, nextLevel: null }), "none");
 check("no answer at all", twoStepState(null), "none");
 check("an unknown level is never treated as verified", twoStepState({ currentLevel: "aal3", nextLevel: "aal1" }), "none");
+
+check("not required, nothing set up: the page opens", twoStepGate("none", false), "open");
+check("required, nothing set up: setup comes first", twoStepGate("none", true), "setup");
+check("set up, no code yet: ask for it, required or not", twoStepGate("needs-code", false) + "/" + twoStepGate("needs-code", true), "code/code");
+check("code entered: the page opens, required or not", twoStepGate("verified", false) + "/" + twoStepGate("verified", true), "open/open");
 
 check("plain code", cleanCode("123456"), "123456");
 check("spaces from the app", cleanCode("123 456"), "123456");

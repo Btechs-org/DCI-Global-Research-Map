@@ -107,7 +107,7 @@ in a queue and nothing is lost.
 ### The database
 
 The schema's history is kept as SQL files in `sql/`, named by phase (`phase-a-…`
-to `phase-q-…`) in the order they were applied. Run one with:
+to `phase-r-…`) in the order they were applied. Run one with:
 
 ```bash
 npm run db:sql -- sql/phase-a-1-taxonomy.sql
@@ -153,7 +153,10 @@ There are three roles.
 
 Any account can add two-step sign-in from its dashboard. Once it is on, the site
 asks for a 6-digit code from an authenticator app after every sign-in. It is
-optional today and is planned to become required for admins and the owner.
+optional for members. Staff accounts must use it from 15 January 2027, and any
+staff account that has set it up must use it already. The database enforces this
+(`sql/phase-r-1-require-two-step.sql`), and the owner can reset it from the Users
+screen for someone who has lost their phone.
 
 Roles live in the database and are enforced there. The website hiding a button is a
 convenience; the database refusing the write is the control.

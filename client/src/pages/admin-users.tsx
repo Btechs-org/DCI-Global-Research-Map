@@ -18,7 +18,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useToast } from "@/hooks/use-toast";
 import {
-  Users, UserPlus, ArrowLeft, Loader2, Crown, ShieldCheck, KeyRound,
+  Users, UserPlus, ArrowLeft, Loader2, Crown, ShieldCheck, ShieldOff, KeyRound,
   Trash2, Copy, Check, AlertCircle, MailCheck, Clock,
 } from "lucide-react";
 
@@ -96,6 +96,17 @@ export default function AdminUsers() {
       setEmail(""); setFullName(""); setRole("admin");
     },
     onError: (e: any) => toast({ title: "Could not invite", description: e.message, variant: "destructive" }),
+  });
+
+  const resetTwoStep = useMutation({
+    mutationFn: (u: ManagedUser) => api(`/api/users/${u.id}/two-step`, { method: "DELETE" }),
+    onSuccess: (data: any, u) => toast({
+      title: data.removed ? "Two-step sign-in reset" : "Nothing to reset",
+      description: data.removed
+        ? `${u.email} will set it up again at their next sign-in.`
+        : `${u.email} has not set up two-step sign-in.`,
+    }),
+    onError: (e: any) => toast({ title: "Could not reset two-step sign-in", description: e.message, variant: "destructive" }),
   });
 
   const resetPassword = useMutation({
@@ -266,6 +277,11 @@ export default function AdminUsers() {
                                 onClick={() => resetPassword.mutate(u)}
                                 disabled={resetPassword.isPending}>
                                 <KeyRound className="h-3.5 w-3.5" />
+                              </Button>
+                              <Button size="sm" variant="ghost" title="Reset two-step sign-in (lost phone)"
+                                onClick={() => resetTwoStep.mutate(u)}
+                                disabled={resetTwoStep.isPending}>
+                                <ShieldOff className="h-3.5 w-3.5" />
                               </Button>
                               <Button size="sm" variant="ghost"
                                 onClick={() => patchUser.mutate({ id: u.id, patch: { is_active: !u.is_active } })}>

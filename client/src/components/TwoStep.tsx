@@ -1,8 +1,8 @@
 /**
  * Two-step sign-in with an authenticator app: the prompt for a code after
- * sign-in, and the card that turns it on or off. Optional for now. Nothing here
- * grants access: Supabase issues the stronger session, and the database is what
- * will require it.
+ * sign-in, and the card that turns it on or off. Nothing here grants access:
+ * Supabase issues the stronger session, and the database requires it of staff
+ * (sql/phase-r-1-require-two-step.sql).
  */
 import { useState, type FormEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -25,13 +25,21 @@ export function useTwoStep() {
     queryKey: ['two-step', session?.access_token ?? null],
     enabled: !!session,
     queryFn: async () => {
-      const [level, factors] = await Promise.all([
+      const [level, factors, required] = await Promise.all([
         supabase.auth.mfa.getAuthenticatorAssuranceLevel(),
         supabase.auth.mfa.listFactors(),
+        supabase.rpc('two_step_required'),
       ]);
       if (level.error) throw level.error;
       if (factors.error) throw factors.error;
-      return { state: twoStepState(level.data), factorId: factors.data.totp[0]?.id ?? null };
+      // PGRST202: the database has no such function yet (before phase R-1), so nothing is required.
+      if (required.error && required.error.code !== 'PGRST202') throw required.error;
+      return {
+        state: twoStepState(level.data),
+        factorId: factors.data.totp[0]?.id ?? null,
+        /** The database's answer for this account: staff, and either enrolled or past the date. */
+        required: required.data === true,
+      };
     },
   });
 }
@@ -173,7 +181,11 @@ export function TwoStepCard() {
       <CardContent className="space-y-4">
         <ErrorNote message={error ?? (twoStep.error ? 'Could not check two-step sign-in. Reload the page to try again.' : null)} />
 
-        {on ? (
+        {on && twoStep.data?.required ? (
+          <p className="text-sm text-muted-foreground">
+            Required for admin accounts. If you change phones, ask the owner to reset it and you can set it up again.
+          </p>
+        ) : on ? (
           <Button variant="outline" onClick={turnOff} disabled={busy}>
             {busy && <Loader2 className="h-4 w-4 animate-spin" />} Turn off
           </Button>
