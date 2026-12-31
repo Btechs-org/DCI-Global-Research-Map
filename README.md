@@ -203,9 +203,10 @@ and a guide for running the database, sign-in and server on one Linux VM.
 The quickest way to add an institution, a researcher or a paper is the
 [Submit page](https://dci-global-research-map.vercel.app/submit) on the live site.
 
-For code changes, open a pull request. Every pull request and every push to `main`
-runs the same checks automatically (`.github/workflows/checks.yml`): a clean
-install, the type check, a build and `npm test`. Run `npm run check` and
+For code changes, open a pull request. `main` is protected: nothing can be pushed
+to it directly, and a pull request can only merge once the checks pass
+(`.github/workflows/checks.yml`: a clean install, the type check, a build and
+`npm test`). Merging into `main` deploys to production. Run `npm run check` and
 `npm test` yourself first to save a round trip.
 
 ## License
