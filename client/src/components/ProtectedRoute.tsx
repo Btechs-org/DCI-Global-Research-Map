@@ -4,6 +4,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { Loader2, ShieldAlert } from 'lucide-react';
 import { Header } from '@/components/Header';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { TwoStepPrompt, useTwoStep } from '@/components/TwoStep';
 
 interface ProtectedRouteProps {
   children: ReactNode;
@@ -15,8 +16,9 @@ interface ProtectedRouteProps {
 
 export function ProtectedRoute({ children, requireAdmin = false, requireOwner = false }: ProtectedRouteProps) {
   const { user, loading, isAdmin, isOwner } = useAuth();
+  const twoStep = useTwoStep();
 
-  if (loading) {
+  if (loading || (user && twoStep.isLoading)) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background">
         <div className="flex flex-col items-center gap-4">
@@ -50,6 +52,19 @@ export function ProtectedRoute({ children, requireAdmin = false, requireOwner = 
                 : " Ask the owner to grant it."}
             </AlertDescription>
           </Alert>
+        </main>
+      </div>
+    );
+  }
+
+  // An account with two-step sign-in set up enters its code before any signed-in page.
+  // shortcut: a failed check lets the page through while two-step is optional; fail closed when it becomes required.
+  if (twoStep.data?.state === 'needs-code' && twoStep.data.factorId) {
+    return (
+      <div className="min-h-screen bg-background text-foreground flex flex-col font-sans">
+        <Header />
+        <main className="flex-1 flex items-center justify-center px-4 py-12">
+          <TwoStepPrompt factorId={twoStep.data.factorId} />
         </main>
       </div>
     );

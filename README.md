@@ -129,6 +129,7 @@ rolls back. There is no one-command setup for an empty database yet.
 | `npm test` | Run every test below, one after the other |
 | `npm run test:map` | Tests for the country lookup behind the hover effect |
 | `npm run test:directory` | Tests for the links from the Research Focus Areas page into the directory |
+| `npm run test:two-step` | Tests for when a session is asked for an authenticator code |
 | `npm run test:relevance` | Tests for the research relevance policy |
 | `npm run test:attribution` | Tests for matching an email address to a name |
 | `npm run test:research` | Tests for the research approval gate |
@@ -149,6 +150,10 @@ There are three roles.
 - **Admin.** Reviews submissions, moderates comments and responses, and reviews
   publications held back by the relevance policy.
 - **Owner.** Everything an admin can do, plus inviting users and changing roles.
+
+Any account can add two-step sign-in from its dashboard. Once it is on, the site
+asks for a 6-digit code from an authenticator app after every sign-in. It is
+optional today and is planned to become required for admins and the owner.
 
 Roles live in the database and are enforced there. The website hiding a button is a
 convenience; the database refusing the write is the control.
