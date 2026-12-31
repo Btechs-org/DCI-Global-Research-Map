@@ -1,5 +1,5 @@
 /** npm run test:publication. The checks a snapshot of the public map must pass before it is published. */
-import { countsOf, filesOf, isPrivilegedKey, privateFields, problemsIn, type Snapshot } from "./publication";
+import { countsOf, filesOf, forPublication, isPrivilegedKey, privateFields, problemsIn, type Snapshot } from "./publication";
 
 let pass = 0;
 const failures: string[] = [];
@@ -36,6 +36,8 @@ check("a missing filter group is refused", problems((s) => { delete (s.facets as
 check("an email field is refused", problems((s) => { s.contributors[1].email = "x@y.example"; }), ["private field in the output: contributors[1].email"]);
 check("a private field nested deeper is found", privateFields({ a: [{ b: { submitter_email: "x" } }] }), ["a[0].b.submitter_email"]);
 check("ordinary fields are not flagged", privateFields({ name: "x", description: "contact us", topic_slugs: ["privacy"] }), []);
+
+check("the admin-only review flag is left out", forPublication([{ id: "1", kind: "organization", slug: "a", name: "A", needs_review: true, city: "Boston" }]), [{ id: "1", kind: "organization", slug: "a", name: "A", city: "Boston" }]);
 
 check("counts by kind", countsOf(good().contributors), { organizations: 1, researchers: 2, total: 3 });
 const files = filesOf(good(), "2026-12-31T00:00:00.000Z");

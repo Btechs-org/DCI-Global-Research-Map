@@ -13,7 +13,7 @@
 import { mkdir, rename, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { config } from "dotenv";
-import { countsOf, filesOf, isPrivilegedKey, problemsIn, type Snapshot } from "./lib/publication";
+import { countsOf, filesOf, forPublication, isPrivilegedKey, problemsIn, type PublishedContributor, type Snapshot } from "./lib/publication";
 
 config({ path: resolve(process.cwd(), ".env.local"), quiet: true });
 
@@ -42,10 +42,10 @@ async function rpc<T>(name: string, args: Record<string, unknown> = {}): Promise
 
 const snapshot: Snapshot = {
   // The same call the directory makes with no filter chosen.
-  contributors: await rpc("search_contributors", {
+  contributors: forPublication(await rpc<PublishedContributor[]>("search_contributors", {
     p_search: null, p_kind: null, p_place: null, p_type: null,
     p_categories: null, p_activities: null, p_topics: null,
-  }),
+  })),
   facets: await rpc("contributor_facets"),
 };
 
