@@ -218,6 +218,24 @@ export function registerUserRoutes(app: Express) {
     }
   });
 
+  /** Remove a user's authenticators, for someone who lost their phone. They set up again at their next sign-in. */
+  app.delete("/api/users/:id/two-step", requireOwner, async (req: OwnerRequest, res) => {
+    try {
+      const admin = supabaseAdmin();
+      const { data, error } = await admin.auth.admin.mfa.listFactors({ userId: req.params.id });
+      if (error) return res.status(400).json({ message: error.message });
+      for (const factor of data.factors) {
+        const { error: deleteError } = await admin.auth.admin.mfa.deleteFactor({ id: factor.id, userId: req.params.id });
+        if (deleteError) return res.status(400).json({ message: deleteError.message });
+      }
+      console.log(`[users] two-step reset for ${req.params.id} by ${req.owner?.email}: ${data.factors.length} removed`);
+      res.json({ ok: true, removed: data.factors.length });
+    } catch (e: any) {
+      console.error("[users] two-step reset failed:", e.message);
+      res.status(500).json({ message: e.message || "Could not reset two-step sign-in" });
+    }
+  });
+
   /** Remove a user entirely. */
   app.delete("/api/users/:id", requireOwner, async (req: OwnerRequest, res) => {
     try {

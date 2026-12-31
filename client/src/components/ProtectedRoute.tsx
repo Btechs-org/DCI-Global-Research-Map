@@ -4,7 +4,8 @@ import { useAuth } from '@/contexts/AuthContext';
 import { Loader2, ShieldAlert } from 'lucide-react';
 import { Header } from '@/components/Header';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { TwoStepPrompt, useTwoStep } from '@/components/TwoStep';
+import { TwoStepCard, TwoStepPrompt, useTwoStep } from '@/components/TwoStep';
+import { twoStepGate } from '@/lib/two-step';
 
 interface ProtectedRouteProps {
   children: ReactNode;
@@ -57,14 +58,36 @@ export function ProtectedRoute({ children, requireAdmin = false, requireOwner = 
     );
   }
 
-  // An account with two-step sign-in set up enters its code before any signed-in page.
-  // shortcut: a failed check lets the page through while two-step is optional; fail closed when it becomes required.
-  if (twoStep.data?.state === 'needs-code' && twoStep.data.factorId) {
+  // Two-step sign-in. An account that has it enters its code before any signed-in
+  // page; a staff account that must have it is walked through setup first. Also a
+  // UX nicety: the database refuses staff actions from a session without a code.
+  const gate = twoStep.data ? twoStepGate(twoStep.data.state, twoStep.data.required) : 'open';
+  const staffPage = requireAdmin || requireOwner;
+  if (gate !== 'open' || (twoStep.error && staffPage)) {
     return (
       <div className="min-h-screen bg-background text-foreground flex flex-col font-sans">
         <Header />
-        <main className="flex-1 flex items-center justify-center px-4 py-12">
-          <TwoStepPrompt factorId={twoStep.data.factorId} />
+        <main className="flex-1 flex flex-col items-center justify-center gap-4 px-4 py-12">
+          {gate === 'code' && twoStep.data?.factorId ? (
+            <TwoStepPrompt factorId={twoStep.data.factorId} />
+          ) : gate === 'setup' ? (
+            <div className="w-full max-w-2xl space-y-4">
+              <Alert>
+                <ShieldAlert className="h-4 w-4" />
+                <AlertTitle>Set up two-step sign-in to continue</AlertTitle>
+                <AlertDescription>
+                  Admin accounts need a code from an authenticator app after signing in. Setup takes about two minutes.
+                </AlertDescription>
+              </Alert>
+              <TwoStepCard />
+            </div>
+          ) : (
+            <Alert variant="destructive" className="max-w-md">
+              <ShieldAlert className="h-4 w-4" />
+              <AlertTitle>Could not check two-step sign-in</AlertTitle>
+              <AlertDescription>Reload the page to try again.</AlertDescription>
+            </Alert>
+          )}
         </main>
       </div>
     );

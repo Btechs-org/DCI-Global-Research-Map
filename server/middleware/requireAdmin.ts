@@ -3,7 +3,8 @@
  *
  *   1. A bearer token must be present.
  *   2. Supabase must confirm the token is a valid, unexpired session.
- *   3. The user's profiles row must carry role='admin' and is_active=true.
+ *   3. The database's is_admin() must say yes for that session: an active
+ *      admin or owner, with two-step sign-in satisfied where it is required.
  *
  * Builds a new client per request, scoped to the caller's token: the shared
  * client may hold the service-role key, and getUser() must run as the caller to
@@ -62,25 +63,23 @@ export async function requireAdmin(
       return res.status(401).json({ message: "Invalid or expired session" });
     }
 
-    const { data: profile, error: profileError } = await client
-      .from("profiles")
-      .select("role, is_active")
-      .eq("id", user.id)
-      .maybeSingle();
+    // Ask the database, as requireOwner does, so the server and the access rules
+    // cannot disagree about who is an admin.
+    const { data: isAdmin, error: rpcError } = await client.rpc("is_admin");
 
-    if (profileError) {
-      console.error("[requireAdmin] Profile lookup failed:", profileError.message);
-      // Fail closed. An unreadable role is not an admin role.
+    if (rpcError) {
+      console.error("[requireAdmin] is_admin() failed:", rpcError.message);
+      // Fail closed. An unanswered question is not a yes.
       return res.status(403).json({ message: "Could not verify permissions" });
     }
 
-    if (!profile || profile.role !== "admin" || profile.is_active !== true) {
-      // Same message for "not an admin" and "disabled account" — no need to
-      // tell a prober which one they hit.
+    if (isAdmin !== true) {
+      // Same message for "not an admin", "disabled account" and "no code
+      // entered" — no need to tell a prober which one they hit.
       return res.status(403).json({ message: "Admin role required" });
     }
 
-    req.user = { id: user.id, email: user.email ?? null, role: profile.role as string };
+    req.user = { id: user.id, email: user.email ?? null, role: "admin" };
 
     console.log(`[requireAdmin] ${req.method} ${req.path} authorised for ${user.email}`);
     next();

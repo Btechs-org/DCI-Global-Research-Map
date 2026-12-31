@@ -13,6 +13,13 @@ export function twoStepState(level: { currentLevel: string | null; nextLevel: st
   return "none";
 }
 
+/** What a signed-in page does next: open, ask for a code, or walk the account through setup. */
+export function twoStepGate(state: TwoStepState, required: boolean): "open" | "code" | "setup" {
+  if (state === "verified") return "open";
+  if (state === "needs-code") return "code";
+  return required ? "setup" : "open";
+}
+
 /** A typed or pasted code, reduced to its digits: authenticator apps show "123 456". */
 export function cleanCode(input: string): string {
   return input.replace(/\D/g, "").slice(0, 6);
