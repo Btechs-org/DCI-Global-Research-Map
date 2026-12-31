@@ -142,7 +142,8 @@ rolls back. There is no one-command setup for an empty database yet.
 
 ## Accounts and review
 
-Sign-in is handled by Supabase Auth: Google, a one-time code by email, or a password.
+Sign-in is handled by Supabase Auth: Google, or a one-time code by email. There are
+no passwords, and the first sign-in creates the account.
 There are three roles.
 
 - **Member.** Anyone who signs up. Can submit entries, comment, register interest
