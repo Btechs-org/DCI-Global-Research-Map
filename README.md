@@ -55,10 +55,12 @@ A visitor's browser reads published files, not the database, for every public pa
 the home page, the directory, the research focus areas, the map and the profile
 pages, including the comments, interest counts and responses to papers that members
 add. `npm run publish:data`
-writes the files, reading only what a visitor can and only the columns the pages
-use, and a workflow republishes them to GitHub Pages every 15 minutes
+writes the files, asking only for the columns the pages use, and a workflow
+republishes them to GitHub Pages every 15 minutes
 (`.github/workflows/publish-data.yml`), so a visitor may see a new comment or count
-some minutes late. A signed-in member reads those from the database and sees their
+some minutes late. The publisher reads the database as its own role, `publisher`,
+which may read the public map and nothing else (`sql/phase-t-1-publisher-role.sql`).
+Its key is made with `npm run -s publisher:key` and kept as a repository secret. A signed-in member reads those from the database and sees their
 own at once. No public page asks the database for anything on a visitor's behalf.
 Signed-in members and admins still read and write through Supabase with the public
 (anon) key and their own session, where row-level security decides what they can
@@ -147,7 +149,8 @@ rolls back. There is no one-command setup for an empty database yet.
 | `npm run test:research` | Tests for the research approval gate |
 | `npm run test:rls` / `npm run verify:rls` | Check row-level security from the outside |
 | `npm run verify:flow` | Check the contributor workflow end to end, without writing |
-| `npm run publish:data` | Write the public map to plain files in `published/`, reading only what a visitor can |
+| `npm run publish:data` | Write the public map to plain files in `published/`, reading only the public map |
+| `npm run -s publisher:key` | Print a key for the publisher's database role, to pipe into a secret store |
 | `npm run db:sql -- <file>` | Run one SQL file against the database |
 | `npm run db:make-admin -- <email>` | Give an existing account the admin role |
 

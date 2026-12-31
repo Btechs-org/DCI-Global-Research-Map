@@ -1,10 +1,12 @@
 /**
  * npm run publish:data [-- <folder>]
  *
- * Writes the public map to plain files: the list of institutions and
- * researchers, the filter counts, and a manifest. It reads the database exactly
- * as a visitor's browser does, with the public key, so nothing a visitor cannot
- * already see can end up in a file. It refuses to run with a stronger key.
+ * Writes the public map to plain files, with a manifest that lists them. It
+ * reads the database as the `publisher` role when SUPABASE_PUBLISHER_KEY is
+ * set (sql/phase-t-1-publisher-role.sql, npm run publisher:key), and otherwise
+ * exactly as a visitor's browser does, with the public key. Either way it can
+ * read only the public map, so nothing else can end up in a file. It refuses
+ * to run with any stronger key.
  *
  * The snapshot is checked before anything is written (script/lib/publication.ts).
  * A snapshot that fails is not written, so the previous files stay in place.
@@ -21,6 +23,7 @@ import {
   type PublishedFacets, type PublishedInterest, type PublishedRecord, type PublishedResponse,
   type PublishedVocabularyEntry, type PublishedWork, type PublishedWorkAuthor, type Snapshot,
 } from "./lib/publication";
+import { roleOf } from "./lib/publisher-key";
 
 config({ path: resolve(process.cwd(), ".env.local"), quiet: true });
 
@@ -36,11 +39,18 @@ function stop(message: string): never {
 if (!url || !key) stop("SUPABASE_URL and SUPABASE_ANON_KEY (or their VITE_ names) must be set, in the environment or .env.local.");
 if (isPrivilegedKey(key)) stop("This is a service-role or secret key. The publisher only runs with the public key, so it can only read what a visitor can.");
 
+// The public key always identifies the project. The publisher's own key, when there is one, says who is asking.
+const publisherKey = process.env.SUPABASE_PUBLISHER_KEY || "";
+if (publisherKey && roleOf(publisherKey) !== "publisher") {
+  stop("SUPABASE_PUBLISHER_KEY is not a key for the publisher role. Make one with: npm run -s publisher:key");
+}
+const asking = { apikey: key, Authorization: `Bearer ${publisherKey || key}` };
+
 /** One database function, called the way the website calls it. */
 async function rpc<T>(name: string, args: Record<string, unknown> = {}): Promise<T> {
   const response = await fetch(`${url}/rest/v1/rpc/${name}`, {
     method: "POST",
-    headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+    headers: { ...asking, "Content-Type": "application/json" },
     body: JSON.stringify(args),
   }).catch((e: Error) => stop(`Could not reach the database at ${new URL(url).host}: ${e.message}. Nothing was published.`));
   if (!response.ok) stop(`${name} answered ${response.status}: ${(await response.text()).slice(0, 200)}`);
@@ -59,7 +69,7 @@ async function table<T>(name: string, columns: string, order: string, atMost = I
   for (;;) {
     const limit = Number.isFinite(atMost) ? `&limit=${atMost - rows.length}` : "";
     const response = await fetch(`${url}/rest/v1/${name}?select=${columns}&order=${order}&offset=${rows.length}${limit}`, {
-      headers: { apikey: key, Authorization: `Bearer ${key}` },
+      headers: asking,
     }).catch((e: Error) => stop(`Could not reach the database at ${new URL(url).host}: ${e.message}. Nothing was published.`));
     if (!response.ok) stop(`${name} answered ${response.status}: ${(await response.text()).slice(0, 200)}`);
     const page = (await response.json()) as T[];
@@ -120,5 +130,5 @@ for (const [name, text] of Object.entries(files)) {
 }
 
 const counts = countsOf(snapshot.contributors);
-console.log(`✓ Published ${counts.total} entries (${counts.organizations} institutions, ${counts.researchers} researchers) to ${folder}`);
+console.log(`✓ Published ${counts.total} entries (${counts.organizations} institutions, ${counts.researchers} researchers) to ${folder}, reading as ${publisherKey ? "the publisher" : "a visitor"}`);
 for (const [name, text] of Object.entries(files)) console.log(`  ${name.padEnd(20)} ${(Buffer.byteLength(text) / 1024).toFixed(1)} kB`);
