@@ -1,6 +1,6 @@
 /**
  * Google sign-in and email one-time codes, shared by /login, /signup and the
- * submission wall. The password form stays where it is; this sits above it.
+ * submission wall. These are the only ways in: accounts have no passwords.
  *
  * Both methods create an account on first use and sign in after. The
  * handle_new_user() trigger builds the profile and assigns role='member'
@@ -80,7 +80,7 @@ export function AuthMethods({ next }: { next?: string }) {
       },
     });
 
-    // Single use, whatever the outcome — matching the password form.
+    // Single use, whatever the outcome.
     turnstileRef.current?.reset();
     setCaptchaToken(null);
 

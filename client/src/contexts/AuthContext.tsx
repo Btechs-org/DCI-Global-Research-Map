@@ -28,8 +28,6 @@ interface AuthContextType {
   isStaff: boolean;
   /** A public account with no backend access. Gates the member dashboard. */
   isMember: boolean;
-  signUp: (args: { email: string; password: string; displayName: string; isPseudonymous: boolean; captchaToken?: string | null }) => Promise<{ error: Error | null }>;
-  login: (email: string, password: string, captchaToken?: string | null) => Promise<{ error: Error | null }>;
   logout: () => Promise<void>;
 }
 
@@ -155,66 +153,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => { active = false; subscription.unsubscribe(); };
   }, [loadProfile]);
 
-  async function login(email: string, password: string, captchaToken?: string | null) {
-    const { data, error } = await supabase.auth.signInWithPassword({
-      email: email.trim(),
-      password,
-      // Required once CAPTCHA protection is enabled in Supabase Auth. Supabase
-      // ignores it while the setting is off.
-      ...(captchaToken ? { options: { captchaToken } } : {}),
-    });
-
-    if (error) {
-      // Deliberately vague: distinguishing "no such user" from "wrong password"
-      // tells an attacker which emails are registered.
-      const message = error.message === 'Invalid login credentials'
-        ? 'Incorrect email or password.'
-        : error.message === 'Email not confirmed'
-        ? 'This account has not been confirmed yet. Confirm it in Supabase, or ask an admin to.'
-        : error.message;
-      return { error: new Error(message) };
-    }
-
-    const profile = await loadProfile(data.session);
-
-    if (profile && !profile.is_active) {
-      await supabase.auth.signOut();
-      return { error: new Error('This account has been disabled.') };
-    }
-
-    setSession(data.session);
-    setUser(profile);
-    return { error: null };
-  }
-
-  /**
-   * Public member signup. The database trigger assigns role='member' whatever
-   * is sent here; display_name and the pseudonym flag are all the user
-   * controls. Email confirmation is required, and confirming at a known
-   * institutional domain sets the verified-affiliation badge server-side.
-   */
-  async function signUp({ email, password, displayName, isPseudonymous, captchaToken }: {
-    email: string; password: string; displayName: string; isPseudonymous: boolean; captchaToken?: string | null;
-  }) {
-    const { error } = await supabase.auth.signUp({
-      email: email.trim(),
-      password,
-      options: {
-        emailRedirectTo: `${window.location.origin}/dashboard`,
-        data: { display_name: displayName.trim(), is_pseudonymous: isPseudonymous },
-        ...(captchaToken ? { captchaToken } : {}),
-      },
-    });
-    if (error) {
-      // Same vagueness as login: never confirm whether an address is registered.
-      const message = /already registered|already exists/i.test(error.message)
-        ? 'If that address can be registered, a confirmation email has been sent.'
-        : error.message;
-      return { error: new Error(message) };
-    }
-    return { error: null };
-  }
-
   async function logout() {
     await supabase.auth.signOut();
     setSession(null);
@@ -230,8 +168,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     isOwner: user?.role === 'owner' && user.is_active === true,
     isStaff: !!user && user.role !== 'member' && user.is_active === true,
     isMember: user?.role === 'member' && user.is_active === true,
-    signUp,
-    login,
     logout,
   };
 

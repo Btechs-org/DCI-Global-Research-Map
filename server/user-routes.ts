@@ -4,9 +4,9 @@
  * Every route needs the service-role key, which bypasses RLS and must never
  * reach the browser, so the client calls these over HTTP.
  *
- * Invitations, not passwords: Supabase issues a one-time link and the recipient
- * sets their own credential. No password is generated, transmitted, logged, or
- * stored here.
+ * Invitations, not passwords: Supabase issues a one-time link that signs the
+ * recipient in. Accounts have no passwords; after that they sign in with Google
+ * or a one-time code by email.
  */
 import type { Express } from "express";
 import { requireOwner, type OwnerRequest } from "./middleware/requireOwner";
@@ -156,28 +156,6 @@ export function registerUserRoutes(app: Express) {
     } catch (e: any) {
       console.error("[users] invite failed:", e?.message, e);
       res.status(500).json({ message: e?.message || "Could not send invitation" });
-    }
-  });
-
-  /** Issue a password-reset link for an existing user. */
-  app.post("/api/users/:id/reset-password", requireOwner, async (req: OwnerRequest, res) => {
-    try {
-      const admin = supabaseAdmin();
-      const { data: profile, error } = await admin
-        .from("profiles").select("email").eq("id", req.params.id).maybeSingle();
-      if (error || !profile?.email) return res.status(404).json({ message: "User not found" });
-
-      const { data, error: linkError } = await admin.auth.admin.generateLink({
-        type: "recovery",
-        email: profile.email as string,
-        options: { redirectTo: siteUrl(req) },
-      });
-      if (linkError) return res.status(400).json({ message: linkError.message });
-
-      res.json({ ok: true, action_link: scannerSafeLink(siteUrl(req), (data as any)?.properties, "recovery") });
-    } catch (e: any) {
-      console.error("[users] reset failed:", e.message);
-      res.status(500).json({ message: e.message || "Could not create reset link" });
     }
   });
 

@@ -18,7 +18,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useToast } from "@/hooks/use-toast";
 import {
-  Users, UserPlus, ArrowLeft, Loader2, Crown, ShieldCheck, ShieldOff, KeyRound,
+  Users, UserPlus, ArrowLeft, Loader2, Crown, ShieldCheck, ShieldOff,
   Trash2, Copy, Check, AlertCircle, MailCheck, Clock,
 } from "lucide-react";
 
@@ -91,7 +91,7 @@ export default function AdminUsers() {
       if (data.action_link && !data.emailed) {
         setActionLink({ email: email.trim(), link: data.action_link, kind: "invitation" });
       } else {
-        toast({ title: "Invitation sent", description: `${email.trim()} will receive a link to set their password.` });
+        toast({ title: "Invitation sent", description: `${email.trim()} will receive a link to join.` });
       }
       setEmail(""); setFullName(""); setRole("admin");
     },
@@ -107,15 +107,6 @@ export default function AdminUsers() {
         : `${u.email} has not set up two-step sign-in.`,
     }),
     onError: (e: any) => toast({ title: "Could not reset two-step sign-in", description: e.message, variant: "destructive" }),
-  });
-
-  const resetPassword = useMutation({
-    mutationFn: (u: ManagedUser) => api(`/api/users/${u.id}/reset-password`, { method: "POST" }),
-    onSuccess: (data: any, u) => {
-      if (data.action_link) setActionLink({ email: u.email ?? "", link: data.action_link, kind: "password reset" });
-      else toast({ title: "Reset link sent", description: `${u.email} will receive a link to choose a new password.` });
-    },
-    onError: (e: any) => toast({ title: "Could not create reset link", description: e.message, variant: "destructive" }),
   });
 
   const patchUser = useMutation({
@@ -182,9 +173,8 @@ export default function AdminUsers() {
         <Alert className="mb-6">
           <ShieldCheck className="h-4 w-4" />
           <AlertDescription className="text-sm">
-            Invited users receive a one-time link and choose their own password.
-            No password is ever generated or emailed, so nothing usable is left
-            sitting in an inbox. Only you can publish to the map or manage users.
+            Invited users receive a one-time link that signs them in. Accounts have
+            no passwords, so nothing usable is left sitting in an inbox. Only you can publish to the map or manage users.
           </AlertDescription>
         </Alert>
 
@@ -273,11 +263,6 @@ export default function AdminUsers() {
                             <span className="text-xs text-muted-foreground pr-2">protected</span>
                           ) : (
                             <div className="flex items-center justify-end gap-1">
-                              <Button size="sm" variant="ghost" title="Send password reset link"
-                                onClick={() => resetPassword.mutate(u)}
-                                disabled={resetPassword.isPending}>
-                                <KeyRound className="h-3.5 w-3.5" />
-                              </Button>
                               <Button size="sm" variant="ghost" title="Reset two-step sign-in (lost phone)"
                                 onClick={() => resetTwoStep.mutate(u)}
                                 disabled={resetTwoStep.isPending}>
@@ -309,7 +294,7 @@ export default function AdminUsers() {
           <DialogHeader>
             <DialogTitle className="font-display">Invite a user</DialogTitle>
             <DialogDescription>
-              They receive a one-time link and set their own password. The link expires.
+              They receive a one-time link that signs them in. The link expires.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
