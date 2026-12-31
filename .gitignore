@@ -81,3 +81,6 @@ docs/grant/
 # Source data for the research pipeline: names and email domains of people
 # who are not all on the map. Stays on this computer.
 data/scholar-workbook.json
+
+# Output of npm run publish:data: generated, never committed.
+published/
