@@ -207,20 +207,19 @@ export default function Home() {
               </p>
             </div>
             <div>
-              <h4 className="font-mono text-sm font-semibold mb-4 text-foreground">Database</h4>
+              <h4 className="font-mono text-sm font-semibold mb-4 text-foreground">Explore</h4>
               <ul className="space-y-2 text-sm text-muted-foreground">
-                <li><a href="#" className="hover:text-primary transition-colors">Submit Entity</a></li>
-                <li><a href="#" className="hover:text-primary transition-colors">API Access</a></li>
-                <li><a href="#" className="hover:text-primary transition-colors">Methodology</a></li>
-                <li><a href="#" className="hover:text-primary transition-colors">Download Data</a></li>
+                <li><Link href="/entities" className="hover:text-primary transition-colors">Browse the directory</Link></li>
+                <li><Link href="/tech" className="hover:text-primary transition-colors">Research focus areas</Link></li>
+                <li><Link href="/submit" className="hover:text-primary transition-colors">Submit an entry</Link></li>
+                <li><Link href="/about" className="hover:text-primary transition-colors">About the project</Link></li>
               </ul>
             </div>
             <div>
-              <h4 className="font-mono text-sm font-semibold mb-4 text-foreground">Legal</h4>
+              <h4 className="font-mono text-sm font-semibold mb-4 text-foreground">Open source</h4>
               <ul className="space-y-2 text-sm text-muted-foreground">
-                <li><a href="#" className="hover:text-primary transition-colors">Privacy Policy</a></li>
-                <li><a href="#" className="hover:text-primary transition-colors">Terms of Service</a></li>
-                <li><a href="#" className="hover:text-primary transition-colors">Encryption Key</a></li>
+                <li><a href="https://github.com/Btechs-org/DCI-Global-Research-Map" target="_blank" rel="noopener noreferrer" className="hover:text-primary transition-colors">Source code on GitHub</a></li>
+                <li><a href="https://github.com/Btechs-org/DCI-Global-Research-Map/blob/main/LICENSE" target="_blank" rel="noopener noreferrer" className="hover:text-primary transition-colors">Apache 2.0 license</a></li>
               </ul>
             </div>
           </div>
