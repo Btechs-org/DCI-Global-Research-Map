@@ -136,8 +136,7 @@ export interface WorkRow {
   title: string;
   url: string | null;
   review_status: 'peer_reviewed' | 'preprint' | 'independent' | 'unknown';
-  /** Verified responses. Absent when the row comes from the published files. */
-  rebuttal_count?: number;
+  rebuttal_count: number;
   interest_count?: number | null;
   author_name?: string;
   author_slug?: string;

@@ -20,8 +20,9 @@ import {
 } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import {
-  fetchComments, postComment, RELATIONSHIPS, type SubjectKind,
+  postComment, RELATIONSHIPS, type SubjectKind,
 } from '@/lib/participation';
+import { publicComments } from '@/lib/published';
 
 const MAX_BODY = 5000;
 
@@ -41,7 +42,7 @@ export function CommentThread({ kind, id }: { kind: SubjectKind; id: string }) {
   const queryKey = ['comments', kind, id];
   const { data: comments = [], isLoading } = useQuery({
     queryKey,
-    queryFn: () => fetchComments(kind, id),
+    queryFn: () => publicComments(kind, id),
   });
 
   const post = useMutation({

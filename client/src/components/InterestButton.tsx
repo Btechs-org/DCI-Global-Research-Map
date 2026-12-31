@@ -17,8 +17,9 @@ import {
 } from '@/components/ui/tooltip';
 import { useToast } from '@/hooks/use-toast';
 import {
-  canParticipate, fetchInterestCounts, fetchMyVotes, setInterest, type SubjectKind,
+  canParticipate, fetchMyVotes, setInterest, type SubjectKind,
 } from '@/lib/participation';
+import { publicInterestCounts } from '@/lib/published';
 
 interface InterestButtonProps {
   kind: SubjectKind;
@@ -54,7 +55,7 @@ export function InterestButton({
     let alive = true;
     (async () => {
       try {
-        const counts = await fetchInterestCounts(kind, [id]);
+        const counts = await publicInterestCounts(kind, [id]);
         if (alive) setLocalCount(counts[id] ?? 0);
         if (user) {
           const mine = await fetchMyVotes(kind);

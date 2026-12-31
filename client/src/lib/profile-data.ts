@@ -1,10 +1,11 @@
 /**
- * The parts of a profile page worked out from the published files: who is
- * affiliated with whom, how an entry is classified, and its papers. Each
+ * The parts of a page worked out from the published files: who is affiliated
+ * with whom, how an entry is classified, its papers, and what members added
+ * (interest, comments, responses to papers). Each
  * function names the database query it mirrors, so a page shows the same from
  * the files as from the database. Kept free of network so it can be tested.
  */
-import type { WorkRow } from "./participation";
+import type { CommentRow, RebuttalRow, SubjectKind, WorkRow } from "./participation";
 import type { Contributor, ContributorKind, Facets } from "./taxonomy";
 
 export interface AffiliationRow {
@@ -28,6 +29,10 @@ export interface PublishedWork {
 }
 
 export interface WorkAuthorRow { work_id: string; researcher_id: string; author_order: number | null }
+
+export interface InterestRow { subject_type: SubjectKind; subject_id: string; interest_count: number }
+export type PublishedComment = Omit<CommentRow, "is_mine"> & { subject_type: SubjectKind; subject_id: string };
+export type PublishedResponse = Omit<RebuttalRow, "is_mine"> & { work_id: string; created_at?: string };
 
 const find = (contributors: Contributor[], kind: ContributorKind, id: string) =>
   contributors.find((c) => c.kind === kind && c.id === id);
@@ -93,9 +98,29 @@ export function entityPublicationRows(entityId: string, affiliations: Affiliatio
     .sort((a, b) => alphabetical(a.author_name, b.author_name) || alphabetical(a.title, b.title));
 }
 
-// shortcut: no count of responses, because visitors cannot read them in bulk; publish it with the responses themselves, when comments and responses move to the files.
-const row = (w: PublishedWork): WorkRow => ({
+/** How many people marked each of these as of interest. One nobody marked is absent. Mirrors fetchInterestCounts(). */
+export function interestCountsOf(kind: SubjectKind, ids: string[], interest: InterestRow[]): Record<string, number> {
+  const wanted = new Set(ids);
+  return Object.fromEntries(
+    interest.filter((r) => r.subject_type === kind && wanted.has(r.subject_id)).map((r) => [r.subject_id, r.interest_count]),
+  );
+}
+
+/** The comments a visitor sees on one profile or paper, in the file's order (newest first). Mirrors public.list_comments(). */
+export function commentsOf(kind: SubjectKind, id: string, comments: PublishedComment[]): CommentRow[] {
+  return comments
+    .filter((c) => c.subject_type === kind && c.subject_id === id)
+    .map(({ subject_type, subject_id, ...c }) => ({ ...c, is_mine: false }));
+}
+
+/** The verified responses to one paper, in the file's order (newest first). Mirrors public.work_rebuttals(). */
+export function responsesOf(workId: string, responses: PublishedResponse[]): RebuttalRow[] {
+  return responses.filter((r) => r.work_id === workId).map(({ work_id, created_at, ...r }) => ({ ...r, is_mine: false }));
+}
+
+const row = (w: PublishedWork, responses: PublishedResponse[]): WorkRow => ({
   work_id: w.id, title: w.title, url: w.url, review_status: w.review_status,
+  rebuttal_count: responses.filter((r) => r.work_id === w.id).length,
   abstract: w.abstract, venue: w.venue, published_on: w.published_on,
 });
 
@@ -104,12 +129,14 @@ const row = (w: PublishedWork): WorkRow => ({
  * title. Mirrors public.researcher_works(). `works` must be in title order,
  * which is how the file is published.
  */
-export function researcherWorks(researcherId: string, works: PublishedWork[], authors: WorkAuthorRow[]): WorkRow[] {
+export function researcherWorks(
+  researcherId: string, works: PublishedWork[], authors: WorkAuthorRow[], responses: PublishedResponse[],
+): WorkRow[] {
   const position = new Map(authors.filter((a) => a.researcher_id === researcherId).map((a) => [a.work_id, a.author_order]));
   return works
     .filter((w) => position.has(w.id))
     .sort((a, b) => byPosition(position.get(a.id)!, position.get(b.id)!))
-    .map(row);
+    .map((w) => row(w, responses));
 }
 
 /**
@@ -120,7 +147,7 @@ export function researcherWorks(researcherId: string, works: PublishedWork[], au
  */
 export function entityWorks(
   entityId: string, works: PublishedWork[], authors: WorkAuthorRow[],
-  affiliations: AffiliationRow[], contributors: Contributor[],
+  affiliations: AffiliationRow[], contributors: Contributor[], responses: PublishedResponse[],
 ): WorkRow[] {
   const people = new Map(affiliations.filter((a) => a.entity_id === entityId).flatMap((a) => {
     const r = find(contributors, "researcher", a.researcher_id);
@@ -139,6 +166,6 @@ export function entityWorks(
     .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
     .map((w) => {
       const { author } = credited.get(w.id)!;
-      return { ...row(w), author_name: author.name, author_slug: author.slug };
+      return { ...row(w, responses), author_name: author.name, author_slug: author.slug };
     });
 }

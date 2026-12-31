@@ -51,15 +51,18 @@ submissions are approved.
 | Email | Resend |
 | Hosting | Vercel: the website as static files, the server as one serverless function |
 
-The directory, the research focus areas, the home page counts, the map and most of
-each profile page (the entry itself, its affiliations, classification and papers)
-read published files, not the database. `npm run publish:data` writes them, reading
-only what a visitor can and only the columns the pages use, and a workflow
-republishes them to GitHub Pages every 15 minutes
-(`.github/workflows/publish-data.yml`). What members add to a profile page
-(comments, interest counts, responses to papers) and the paper search still read
-public data straight from Supabase with the public (anon) key, where row-level
-security decides what that key can see; they are moving to published files too. Anything that needs more
+A visitor's browser reads published files, not the database, for every public page:
+the home page, the directory, the research focus areas, the map and the profile
+pages, including the comments, interest counts and responses to papers that members
+add. `npm run publish:data`
+writes the files, reading only what a visitor can and only the columns the pages
+use, and a workflow republishes them to GitHub Pages every 15 minutes
+(`.github/workflows/publish-data.yml`), so a visitor may see a new comment or count
+some minutes late. A signed-in member reads those from the database and sees their
+own at once. No public page asks the database for anything on a visitor's behalf.
+Signed-in members and admins still read and write through Supabase with the public
+(anon) key and their own session, where row-level security decides what they can
+see and do. Anything that needs more
 authority goes through the Express server, which holds the service-role key.
 
 ### Where things are

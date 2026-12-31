@@ -23,9 +23,8 @@ import { lookupDoi, normalizeDoi } from "@/lib/doi";
 import { PaperEditor } from "@/components/PaperList";
 import { serializePapers, type Paper } from "@/lib/papers";
 import { Turnstile, type TurnstileHandle } from "@/components/Turnstile";
-import {
-  fetchLookups, searchPlaces, searchOrganizations, type Lookup,
-} from "@/lib/taxonomy";
+import { publicLookups } from "@/lib/published";
+import { searchPlaces, searchOrganizations, type Lookup } from "@/lib/taxonomy";
 import { supabase } from "@/lib/supabase";
 
 /**
@@ -124,7 +123,7 @@ export default function Submit() {
 
   useEffect(() => {
     let alive = true;
-    fetchLookups()
+    publicLookups()
       .then(l => { if (alive) setLookups(l); })
       .catch(() => { if (alive) setLookupError(true); });
     return () => { alive = false; };

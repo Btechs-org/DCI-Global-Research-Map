@@ -4,18 +4,7 @@ import { Activity, Building2, Users, Microscope, ArrowRight, Map, Database as Db
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { useQuery } from "@tanstack/react-query";
-import { publicCounts } from "@/lib/published";
-import { supabase } from "@/lib/supabase";
-
-interface PublicActivity {
-  kind: string;
-  ref_id: string;
-  actor_name: string | null;
-  title: string | null;
-  subtype: string | null;
-  occurred_at: string;
-  target_id: string | null;
-}
+import { publicActivity, publicCounts, type PublicActivity } from "@/lib/published";
 
 function sinceWhen(iso: string): string {
   const mins = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
@@ -30,24 +19,17 @@ function sinceWhen(iso: string): string {
 /**
  * What the community has been doing lately.
  *
- * Reads public.activity_public, which exposes only approved submissions and
- * visible comments. Names come from the view's public_display_name(), which
- * honours the is_pseudonymous flag; the view has no email column.
+ * Comes from public.activity_public by way of the published files: only
+ * approved submissions and visible comments. Names come from the view's
+ * public_display_name(), which honours the is_pseudonymous flag; the view has
+ * no email column.
  *
  * The section hides itself when empty.
  */
 function RecentActivity() {
   const { data } = useQuery<PublicActivity[]>({
     queryKey: ["activity_public"],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("activity_public")
-        .select("kind, ref_id, actor_name, title, subtype, occurred_at, target_id")
-        .order("occurred_at", { ascending: false })
-        .limit(6);
-      if (error) throw error;
-      return (data ?? []) as PublicActivity[];
-    },
+    queryFn: publicActivity,
   });
 
   if (!data?.length) return null;
